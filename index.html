@@ -46,6 +46,34 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 #dica{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 64px);z-index:1001;background:var(--acc);color:#111;border-radius:14px;padding:10px 12px;display:none;align-items:center;gap:10px;font-weight:600;font-size:15px}
 #dica span{flex:1}#dica button{height:40px;padding:0 14px;border-radius:10px;background:rgba(0,0,0,.15);color:#111}
 body.tocar .leaflet-container{cursor:crosshair}
+#leg{position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 62px);z-index:999;background:rgba(21,23,17,.88);color:var(--ink);border-radius:12px;font-size:12.5px;max-width:min(62vw,260px);box-shadow:0 4px 16px rgba(0,0,0,.35)}
+#leg>button{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;padding:7px 10px;font-weight:700;font-size:13px}
+#leg>button:after{content:'▾';font-size:11px;opacity:.7}
+#leg.fechada>button:after{content:'▸'}
+#leg .li{max-height:calc(100vh - 260px);overflow:auto;padding:0 10px 8px}
+#leg.fechada .li{display:none}
+#leg .lr{display:flex;align-items:center;gap:7px;margin:4px 0;line-height:1.2}
+#leg .lr.sub{margin-left:12px;font-size:11.5px;opacity:.9}
+#leg .sy{flex:none;width:16px;height:12px;display:inline-flex;align-items:center;justify-content:center}
+#leg:empty,body.pop #leg{display:none!important}
+#tab{position:fixed;inset:0;z-index:1003;background:#1b1d17;display:none;flex-direction:column}
+#tab.open{display:flex}
+#tab header{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;border-bottom:1px solid var(--line)}
+#tab header h2{flex:1;margin:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tab header small{display:block;font-weight:400;font-size:12px;color:var(--mut)}
+#tab .procura{padding:8px 10px}
+#tab .procura input{width:100%;height:40px;border-radius:10px;border:1px solid var(--line);background:#111;color:var(--ink);padding:0 10px;font-size:15px;box-sizing:border-box}
+#tab .tw{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+#tab table{border-collapse:collapse;font-size:13px;min-width:100%}
+#tab th{position:sticky;top:0;background:#2a2d25;text-align:left;padding:8px;white-space:nowrap;cursor:pointer;font-weight:600}
+#tab th.ord:after{content:' ▲';font-size:10px}#tab th.ord.desc:after{content:' ▼'}
+#tab td{padding:8px;border-bottom:1px solid var(--line);white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+#tab tbody tr{cursor:pointer}#tab tbody tr:active{background:rgba(255,255,255,.08)}
+#tab .rod{padding:8px 10px calc(env(safe-area-inset-bottom) + 8px);font-size:12px;color:var(--mut);border-top:1px solid var(--line)}
+.campos .cr{display:grid;grid-template-columns:1fr 112px 36px;gap:6px;align-items:center;margin-top:6px}
+.campos .cr input,.campos .cr select{width:100%;box-sizing:border-box}
+.campos .cr .op,.campos .cr>.cw:last-child{grid-column:1 / 3}
+.campos .cr button{width:36px;height:36px;border-radius:8px}
 #gpsinfo{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 64px);z-index:1000;background:var(--bar);border-radius:10px;padding:6px 10px;font-size:13px;display:none}
 #rec{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:1001;background:var(--bar);border-radius:16px;padding:12px;display:none;box-shadow:0 6px 24px rgba(0,0,0,.4)}
 #rec .tit{display:flex;align-items:center;gap:8px;font-weight:700}
@@ -79,7 +107,7 @@ body.tocar .leaflet-container{cursor:crosshair}
 .cam input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
 .cam .sw{width:16px;height:16px;border-radius:4px;flex:none;border:1px solid rgba(255,255,255,.5)}
 .cam .nm{flex:1}.cam .nm small{display:block;color:var(--mut);font-size:12px}
-.cam button{width:40px;height:40px;border-radius:8px;flex:none}
+.cam button{width:36px;height:36px;border-radius:8px;flex:none}
 #procura{margin-bottom:6px}
 details{border-bottom:1px solid var(--line)}
 summary{padding:12px 4px;font-weight:600;cursor:pointer;list-style-position:inside}
@@ -138,6 +166,13 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
   <button class="ib" id="bCamadas" aria-label="Camadas"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5zM2 13l10 5 10-5M2 18l10 5 10-5"/></svg></button>
 </div>
 
+<div id="leg" style="display:none"></div>
+<div id="tab" role="dialog" aria-label="Tabela de dados">
+  <header><h2 id="tabTit">—</h2><button class="ib" id="bTabFecha" aria-label="Fechar tabela">✕</button></header>
+  <div class="procura"><input id="tabProc" type="search" placeholder="Procurar na tabela" autocomplete="off"></div>
+  <div class="tw"><table><thead id="tabCab"></thead><tbody id="tabCorpo"></tbody></table></div>
+  <div class="rod" id="tabRod"></div>
+</div>
 <div id="gpsinfo"></div>
 <div id="dica"><span id="dicaTxt">Toque no mapa onde quer pôr o ponto.</span><button id="bDicaNo">Cancelar</button></div>
 
@@ -471,6 +506,7 @@ function desenhar(c) {
     }
   });
   if (c.visivel) c.grupo.addTo(map);
+  legenda();
 }
 const ESCONDER = /^(_id|GlobalID.*|OBJECTID.*|esri.*|Shape__.*|Ficheiro_Origem|ficheiro_origem|Creator|Editor|CreationDate|EditDate|longitude|latitude|Longitude|Latitude|centro_lon|centro_lat)$/;
 const ROT = {nome:'Nome', nota:'Nota', criado:'Criado', editado:'Editado', metodo:'Método', precisao:'Precisão média', inicio:'Início'};
@@ -482,7 +518,9 @@ function popupHtml(c, f) {
   return `<h4>${esc(tit)}</h4><table>${med ? `<tr><td>${f.geometry.type.includes('Polygon') ? 'Área' : 'Comprimento'}</td><td><b>${med}</b></td></tr>` : ''}<tr><td>Camada</td><td>${esc(nomeBonito(c.info))}</td></tr>${linhas}</table>` +
     (c.info.editavel ? `<div class="pb"><button data-a="edit">Editar dados</button><button data-a="forma">Mudar forma</button><button data-a="del" class="dan">Apagar</button></div>` : '');
 }
+map.on('popupclose', () => document.body.classList.remove('pop'));
 map.on('popupopen', e => {
+  document.body.classList.add('pop');
   if (map.pm.globalDrawModeEnabled() || emEdicao || tocarPonto || (rec && rec.modo === 'mapa')) { map.closePopup(); return; }
   const l = e.popup._source, pb = e.popup.getElement().querySelector('.pb'); if (!l || !l._cam || !pb) return;
   pb.onclick = ev => {
@@ -541,6 +579,50 @@ function tirarDoMapa(id) {
   listaCamadas();
 }
 
+
+/* ---------- Legenda das camadas que estão no mapa ---------- */
+let legFechada = ls.get('gp_leg_fechada', false);
+function simboloLeg(tipo, e, cor) {
+  cor = esc(cor || e.cor);
+  if (e.contorno) return `<svg class="sy" viewBox="0 0 16 12"><rect x="1.5" y="1.5" width="13" height="9" fill="none" stroke="${cor}" stroke-width="2" ${e.traco ? 'stroke-dasharray="3 2"' : ''}/></svg>`;
+  if (tipo === 'linha') return `<svg class="sy" viewBox="0 0 16 12"><path d="M1 9 6 4l4 4 5-6" fill="none" stroke="${cor}" stroke-width="2.5"/></svg>`;
+  if (tipo === 'poligono') return `<svg class="sy" viewBox="0 0 16 12"><rect x="1" y="1" width="14" height="10" fill="${cor}" fill-opacity="${e.encher != null ? Math.max(e.encher, .35) : .35}" stroke="${cor}" stroke-width="1.5"/></svg>`;
+  if (e.simbolo === 'quadrado') return `<svg class="sy" viewBox="0 0 16 12"><rect x="3" y="1" width="10" height="10" fill="${cor}" stroke="#fff" stroke-width=".8"/></svg>`;
+  if (e.simbolo === 'losango') return `<svg class="sy" viewBox="0 0 16 12"><path d="M8 .5 13.5 6 8 11.5 2.5 6z" fill="${cor}" stroke="#000" stroke-width=".8"/></svg>`;
+  return `<svg class="sy" viewBox="0 0 16 12"><circle cx="8" cy="6" r="4.5" fill="${cor}" stroke="#000" stroke-width="1"/></svg>`;
+}
+function subLeg(c, e) {
+  const n = c.info.nome, out = [];
+  if (/Predadores/i.test(n)) {
+    const vistos = new Set(c.fc.features.map(f => especieDe(f.properties || {})));
+    Object.keys(ESP_COR).forEach(k => { if (vistos.has(k)) out.push([k, ESP_COR[k]]); });
+    if ([...vistos].some(k => !ESP_COR[k])) out.push(['Outra ou sem espécie', e.cor]);
+  } else if (/^Contagem_\d{4}_07/i.test(n)) {
+    out.push(['Com juvenis', cores[c.id] || '#ff9800'], ['Sem juvenis', '#ffffff']);
+  } else if (/^declives/i.test(n)) {
+    ['#2e7d32', '#9ccc65', '#ffee58', '#ffa726', '#e53935'].forEach((cr, k) => out.push(['Classe ' + (k + 1), cr]));
+  }
+  return out;
+}
+function legenda() {
+  const el = $('leg'); if (!el) return;
+  const ids = (noMapa || []).filter(id => carregadas[id] && carregadas[id].visivel && carregadas[id].grupo).slice().reverse();
+  if (!ids.length) { el.style.display = 'none'; return; }
+  const linhas = ids.map(id => {
+    const c = carregadas[id], e = estiloDe(c), tipo = c.meta.tipo;
+    let h = `<div class="lr">${simboloLeg(tipo, e)}<span>${esc(nomeBonito(c.info))}</span></div>`;
+    subLeg(c, e).forEach(([t, cr]) => { h += `<div class="lr sub">${simboloLeg(tipo, Object.assign({}, e, {contorno: false}), cr)}<span>${esc(t)}</span></div>`; });
+    return h;
+  }).join('');
+  el.innerHTML = `<button type="button" aria-expanded="${!legFechada}">Legenda</button><div class="li">${linhas}</div>`;
+  el.classList.toggle('fechada', legFechada);
+  el.style.display = '';
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('#leg>button'); if (!b) return;
+  legFechada = !legFechada; ls.set('gp_leg_fechada', legFechada); legenda();
+});
+
 /* Painel: no mapa + biblioteca */
 let filtro = '';
 const abertos = new Set(ls.get('gp_grupos', ['Base', 'As minhas camadas']));
@@ -551,6 +633,7 @@ function itemMapa(i) {
   return `<div class="cam" data-id="${esc(i.id)}">
     <span class="sw" style="background:${esc(e.cor)}"></span>
     <span class="nm">${esc(nomeBonito(i))}<small>${a ? 'a abrir…' : n != null ? n + ' elementos' : ''}${i.editavel ? ' · editável' : ''}${String(i.id).startsWith('tmp:') ? ' · por enviar' : ''}</small></span>
+    <button data-a="tab" aria-label="Tabela de dados"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11"/></svg></button>
     <button data-a="zoom" aria-label="Ver no mapa"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></button>
     ${i.editavel ? '<button data-a="ed" aria-label="Editar esta camada">✎</button>' : ''}
     <button data-a="cfg" aria-label="Opções">⋯</button>
@@ -568,6 +651,7 @@ function listaCamadas() {
       const on = noMapa.includes(i.id);
       return `<button class="bi${on ? ' on' : ''}" data-id="${esc(i.id)}" ${i.grande ? 'disabled' : ''}><span>${esc(nomeBonito(i))}</span><small>${i.grande ? 'grande demais' : on ? 'no mapa ✓' : '＋'}</small></button>`;
     }).join('') + '</details>').join('') || '<p class="msg">Nada encontrado.</p>';
+  legenda();
 }
 $('biblio').addEventListener('toggle', e => { const d = e.target; if (d.tagName !== 'DETAILS' || filtro) return; d.open ? abertos.add(d.dataset.g) : abertos.delete(d.dataset.g); ls.set('gp_grupos', [...abertos]); }, true);
 $('biblio').addEventListener('click', e => {
@@ -581,6 +665,7 @@ $('lista').addEventListener('click', e => {
   if (b.dataset.a === 'tirar') tirarDoMapa(id);
   if (b.dataset.a === 'zoom' && c && c.fc.features.length) { fecharPainel(); map.fitBounds(c.grupo.getBounds(), Object.assign({maxZoom: 18}, MARGEM)); }
   if (b.dataset.a === 'cfg' && c) configCamada(c);
+  if (b.dataset.a === 'tab' && c) abrirTabela(c);
   if (b.dataset.a === 'ed') { fecharPainel(); porAtiva(id); }
 });
 
@@ -669,6 +754,113 @@ function centrar() {
   else if (CENTRO) map.setView(CENTRO, 13);
 }
 
+
+/* ---------- Campos das minhas camadas ---------- */
+const TIPOS_CAMPO = {texto: 'Texto', numero: 'Número', data: 'Data', lista: 'Lista', simnao: 'Sim / Não'};
+const camposDe = c => (c && c.meta && Array.isArray(c.meta.campos)) ? c.meta.campos : [];
+function linhaCampo(cp) {
+  cp = cp || {nome: '', tipo: 'texto', opcoes: []};
+  return `<div class="cr"><input type="text" class="cn" placeholder="Nome do campo" value="${esc(cp.nome)}" autocomplete="off">
+    <select class="ct">${Object.entries(TIPOS_CAMPO).map(([k, t]) => `<option value="${k}" ${cp.tipo === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <button type="button" class="cx2" aria-label="Tirar este campo">✕</button>
+    <input type="text" class="op" placeholder="Opções separadas por vírgulas" value="${esc((cp.opcoes || []).join(', '))}" style="display:${cp.tipo === 'lista' ? 'block' : 'none'}" autocomplete="off"></div>`;
+}
+function editorCampos(lista) {
+  return `<label>Campos</label><p class="msg" style="margin:2px 0 0">Além de Nome e Nota. Ex.: Espécie (lista), Contagem (número), Data.</p>
+    <div class="campos" id="camposBox">${(lista || []).map(linhaCampo).join('')}</div>
+    <div class="dlgb"><button type="button" id="bMaisCampo">＋ Acrescentar campo</button></div>`;
+}
+function ligarEditorCampos() {
+  const box = $('camposBox'); if (!box) return;
+  $('bMaisCampo').onclick = () => { box.insertAdjacentHTML('beforeend', linhaCampo()); const ins = box.querySelectorAll('.cn'); ins[ins.length - 1].focus(); };
+  box.onclick = e => { const b = e.target.closest('.cx2'); if (b) b.closest('.cr').remove(); };
+  box.onchange = e => { if (!e.target.classList.contains('ct')) return; const o = e.target.closest('.cr').querySelector('.op'), d = e.target.value === 'lista' ? '' : 'none'; o.style.display = d ? 'none' : 'block'; const w = o.closest('.cw'); if (w) w.style.display = d; };
+}
+function lerEditorCampos() {
+  const out = [], vistos = new Set(['nome', 'nota', 'criado', 'editado', '_id']);
+  document.querySelectorAll('#camposBox .cr').forEach(r => {
+    const nome = r.querySelector('.cn').value.trim(); if (!nome || vistos.has(nome.toLowerCase())) return;
+    vistos.add(nome.toLowerCase());
+    const tipo = r.querySelector('.ct').value;
+    const cp = {nome, tipo};
+    if (tipo === 'lista') cp.opcoes = r.querySelector('.op').value.split(',').map(x => x.trim()).filter(Boolean);
+    out.push(cp);
+  });
+  return out;
+}
+function inputsCampos(campos, p) {
+  p = p || {};
+  return campos.map((cp, k) => {
+    const id = 'f_cp' + k, v = p[cp.nome] != null ? p[cp.nome] : '', lab = `<label for="${id}">${esc(cp.nome)}</label>`;
+    if (cp.tipo === 'numero') return lab + `<input id="${id}" name="cp${k}" type="number" step="any" inputmode="decimal" value="${esc(v)}">`;
+    if (cp.tipo === 'data') return lab + `<input id="${id}" name="cp${k}" type="date" value="${esc(v)}">`;
+    if (cp.tipo === 'lista') return lab + `<select id="${id}" name="cp${k}"><option value=""></option>${(cp.opcoes || []).map(o => `<option ${String(v) === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}${v !== '' && !(cp.opcoes || []).includes(String(v)) ? `<option selected>${esc(v)}</option>` : ''}</select>`;
+    if (cp.tipo === 'simnao') return lab + `<select id="${id}" name="cp${k}"><option value=""></option><option ${v === 'Sim' ? 'selected' : ''}>Sim</option><option ${v === 'Não' ? 'selected' : ''}>Não</option></select>`;
+    return lab + `<input id="${id}" name="cp${k}" type="text" value="${esc(v)}" autocomplete="off">`;
+  }).join('');
+}
+function lerCampos(campos, fd, p) {
+  campos.forEach((cp, k) => {
+    let v = fd.get('cp' + k); v = v == null ? '' : String(v).trim();
+    if (cp.tipo === 'numero' && v !== '') { const n = Number(v.replace(',', '.')); v = isNaN(n) ? v : n; }
+    if (v === '') delete p[cp.nome]; else p[cp.nome] = v;
+  });
+  return p;
+}
+
+/* ---------- Tabela de dados ---------- */
+let tabCam = null, tabOrd = null, tabDesc = false;
+function colunasDe(c) {
+  const cols = [], vistos = new Set();
+  const por = k => { if (!vistos.has(k) && !ESCONDER.test(k)) { vistos.add(k); cols.push(k); } };
+  if (c.info.editavel) { por('nome'); camposDe(c).forEach(cp => por(cp.nome)); por('nota'); }
+  c.fc.features.forEach(f => Object.keys(f.properties || {}).forEach(k => { const v = f.properties[k]; if (v !== null && v !== '' && typeof v !== 'object') por(k); }));
+  return cols;
+}
+function abrirTabela(c) {
+  tabCam = c; tabOrd = null; tabDesc = false; $('tabProc').value = '';
+  $('tab').classList.add('open'); desenharTabela();
+}
+function desenharTabela() {
+  const c = tabCam; if (!c) return;
+  const cols = colunasDe(c), tipo = c.meta.tipo, temMed = tipo === 'linha' || tipo === 'poligono';
+  const q = $('tabProc').value.trim().toLowerCase();
+  let fs = c.fc.features.map((f, i) => ({f, i}));
+  if (q) fs = fs.filter(({f}) => cols.some(k => String((f.properties || {})[k] ?? '').toLowerCase().includes(q)));
+  if (tabOrd) {
+    const val = ({f}) => tabOrd === '__med' ? (medNum(f.geometry)) : (f.properties || {})[tabOrd];
+    fs.sort((a, b) => { const x = val(a), y = val(b); const nx = typeof x === 'number' || (x !== '' && x != null && !isNaN(x)), ny = typeof y === 'number' || (y !== '' && y != null && !isNaN(y));
+      const r = (x == null || x === '') - (y == null || y === '') || (nx && ny ? x - y : String(x ?? '').localeCompare(String(y ?? ''), 'pt', {numeric: true})); return tabDesc ? -r : r; });
+  }
+  const MAX = 1500, mostrar = fs.slice(0, MAX);
+  $('tabTit').innerHTML = `${esc(nomeBonito(c.info))}<small>${c.fc.features.length} elementos${c.info.editavel ? ' · toque numa linha para ver ou editar' : ' · toque numa linha para ver no mapa'}</small>`;
+  const th = (k, t) => `<th data-k="${esc(k)}" class="${tabOrd === k ? 'ord' + (tabDesc ? ' desc' : '') : ''}">${esc(t)}</th>`;
+  $('tabCab').innerHTML = '<tr>' + (temMed ? th('__med', tipo === 'linha' ? 'Comprimento' : 'Área') : '') + cols.map(k => th(k, ROT[k] || k.replace(/_/g, ' '))).join('') + '</tr>';
+  $('tabCorpo').innerHTML = mostrar.map(({f, i}) => `<tr data-i="${i}">${temMed ? `<td>${esc(medidas(f.geometry) || '')}</td>` : ''}${cols.map(k => `<td>${esc((f.properties || {})[k] ?? '')}</td>`).join('')}</tr>`).join('')
+    || `<tr><td colspan="${cols.length + 1}">${q ? 'Nada encontrado.' : 'Ainda não há elementos.'}</td></tr>`;
+  $('tabRod').textContent = (q ? fs.length + ' de ' + c.fc.features.length + ' elementos' : c.fc.features.length + ' elementos') + (fs.length > MAX ? ` · a mostrar os primeiros ${MAX}; use a procura` : '');
+}
+function medNum(g) {
+  try {
+    if (/Line/.test(g.type)) { let t = 0; const ls_ = g.type === 'LineString' ? [g.coordinates] : g.coordinates; ls_.forEach(l => { for (let k = 1; k < l.length; k++) t += map.distance([l[k-1][1], l[k-1][0]], [l[k][1], l[k][0]]); }); return t; }
+    if (/Polygon/.test(g.type)) { const ps = g.type === 'Polygon' ? [g.coordinates] : g.coordinates; let a = 0; ps.forEach(p => { const r = p[0], R = 6378137; let s = 0; for (let k = 0; k < r.length - 1; k++) { s += (r[k+1][0] - r[k][0]) * Math.PI / 180 * (2 + Math.sin(r[k][1] * Math.PI / 180) + Math.sin(r[k+1][1] * Math.PI / 180)); } a += Math.abs(s * R * R / 2); }); return a; }
+  } catch (e) {}
+  return null;
+}
+$('tabCab').onclick = e => { const t = e.target.closest('th'); if (!t) return; const k = t.dataset.k; if (tabOrd === k) tabDesc = !tabDesc; else { tabOrd = k; tabDesc = false; } desenharTabela(); };
+$('tabProc').addEventListener('input', desenharTabela);
+$('bTabFecha').onclick = () => $('tab').classList.remove('open');
+$('tabCorpo').onclick = e => {
+  const tr = e.target.closest('tr[data-i]'); if (!tr || !tabCam) return;
+  const c = tabCam, f = c.fc.features[+tr.dataset.i]; if (!f) return;
+  $('tab').classList.remove('open'); fecharPainel();
+  if (!c.visivel) { c.visivel = true; c.grupo.addTo(map); }
+  let alvo = null; c.grupo.eachLayer(l => { if (l._ft === f) alvo = l; });
+  if (!alvo) return;
+  if (alvo.getBounds) map.fitBounds(alvo.getBounds(), Object.assign({maxZoom: 18}, MARGEM)); else map.setView(alvo.getLatLng(), Math.max(map.getZoom(), 17));
+  setTimeout(() => alvo.openPopup && alvo.openPopup(), 350);
+};
+
 /* ---------- Diálogos ---------- */
 const dlg = $('dlg'), form = $('dlgForm');
 function abrirDlg(html, onSubmit, onCancel) {
@@ -689,10 +881,12 @@ function guardarNovo(geom, extra) {
   if (at && at.meta.tipo === tipo) {
     const med = medidas(geom);
     abrirDlg(`<h2>Gravar em ${esc(at.meta.nome)}${med ? ' · ' + med : ''}</h2>${campo('nome', 'Nome (opcional)', '')}
+      ${inputsCampos(camposDe(at))}
       <label for="f_nota">Nota</label><textarea id="f_nota" name="nota"></textarea>
       <div class="dlgb"><button value="cancel">Descartar</button><button value="ok" class="pri">Gravar</button></div>`,
       (v, fd) => {
         const props = Object.assign({_id: uid(), nome: String(fd.get('nome') || '').trim(), nota: String(fd.get('nota') || '').trim(), criado: agora()}, extra || {});
+        lerCampos(camposDe(at), fd, props);
         juntarA(at.id, {type: 'Feature', properties: props, geometry: geom});
       },
       () => setTimeout(() => abrirDlg(`<h2>Deitar fora o que gravou?</h2><div class="dlgb"><button value="voltar" class="pri">Voltar</button><button value="ok" class="dan">Deitar fora</button></div>`,
@@ -707,6 +901,7 @@ function guardarNovo(geom, extra) {
     <select id="f_cam" name="cam">${opc.map(i => `<option value="${esc(i.id)}" ${pre && i.id === pre.id ? 'selected' : ''}>${esc(nomeBonito(i))}</option>`).join('')}<option value="__nova" ${pre ? '' : 'selected'}>＋ Nova camada…</option></select>
     <div id="novaBox" style="display:${pre ? 'none' : 'block'}">${campo('novaNome', 'Nome da camada nova', '')}<label for="f_novaCor">Cor</label><input id="f_novaCor" name="novaCor" type="color" value="#ffb000"></div>
     ${campo('nome', 'Nome', '')}
+    <div id="cpBox">${inputsCampos(camposDe(pre && (carregadas[pre.id] || {meta: pre.meta})))}</div>
     <label for="f_nota">Nota</label><textarea id="f_nota" name="nota"></textarea>
     <div class="dlgb"><button value="cancel">Descartar</button><button value="ok" class="pri">Gravar</button></div>`,
     (v, fd) => {
@@ -717,13 +912,17 @@ function guardarNovo(geom, extra) {
         alvo = novaCamada(nome, tipo, fd.get('novaCor')).id;
       } else alvo = fd.get('cam');
       const props = Object.assign({_id: uid(), nome: String(fd.get('nome') || '').trim(), nota: String(fd.get('nota') || '').trim(), criado: agora()}, extra || {});
+      if (fd.get('cam') !== '__nova') { const ii = catalogo.find(i => i.id === alvo); lerCampos(camposDe(carregadas[alvo] || {meta: ii && ii.meta}), fd, props); }
       const f = {type:'Feature', properties: props, geometry: geom};
       ultimaCam[tipo] = alvo; ls.set('gp_ultima', ultimaCam);
       juntarA(alvo, f);
     },
     () => setTimeout(() => abrirDlg(`<h2>Deitar fora o que gravou?</h2><div class="dlgb"><button value="voltar" class="pri">Voltar</button><button value="ok" class="dan">Deitar fora</button></div>`,
       v => { if (v === 'voltar') setTimeout(() => guardarNovo(geom, extra), 50); }), 50));
-  $('f_cam').onchange = e => { $('novaBox').style.display = e.target.value === '__nova' ? 'block' : 'none'; };
+  $('f_cam').onchange = e => {
+    const v = e.target.value; $('novaBox').style.display = v === '__nova' ? 'block' : 'none';
+    const ii = catalogo.find(i => i.id === v); $('cpBox').innerHTML = v === '__nova' ? '' : inputsCampos(camposDe(carregadas[v] || {meta: ii && ii.meta}));
+  };
 }
 async function juntarA(id, f) {
   let c = carregadas[id];
@@ -736,9 +935,9 @@ async function juntarA(id, f) {
   c.fc.features.push(f); c.visivel = true; desenhar(c); listaCamadas();
   enfileirar(c, {up: [f]});
 }
-function novaCamada(nome, tipo, cor) {
+function novaCamada(nome, tipo, cor, campos) {
   const id = 'tmp:' + uid();
-  const meta = {nome, tipo, cor: cor || '#ffb000'};
+  const meta = {nome, tipo, cor: cor || '#ffb000', campos: campos || []};
   const info = {id, nome, grupo: 'As minhas camadas', editavel: true, meta};
   catalogo.push(info);
   const tmp = ls.get('gp_tmp', []); tmp.push(info); ls.set('gp_tmp', tmp);
@@ -750,9 +949,9 @@ function novaCamada(nome, tipo, cor) {
 }
 function editarDados(c, f) {
   const p = f.properties;
-  abrirDlg(`<h2>Editar</h2>${campo('nome', 'Nome', p.nome)}<label for="f_nota">Nota</label><textarea id="f_nota" name="nota">${esc(p.nota || '')}</textarea>
+  abrirDlg(`<h2>Editar</h2>${campo('nome', 'Nome', p.nome)}${inputsCampos(camposDe(c), p)}<label for="f_nota">Nota</label><textarea id="f_nota" name="nota">${esc(p.nota || '')}</textarea>
     <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Gravar</button></div>`,
-    (v, fd) => { p.nome = String(fd.get('nome') || '').trim(); p.nota = String(fd.get('nota') || '').trim(); p.editado = agora(); desenhar(c); enfileirar(c, {up: [f]}); });
+    (v, fd) => { p.nome = String(fd.get('nome') || '').trim(); p.nota = String(fd.get('nota') || '').trim(); lerCampos(camposDe(c), fd, p); p.editado = agora(); desenhar(c); enfileirar(c, {up: [f]}); });
 }
 function apagarFt(c, f) {
   c.fc.features = c.fc.features.filter(x => x !== f); desenhar(c); listaCamadas();
@@ -764,18 +963,23 @@ function configCamada(c) {
   abrirDlg(`<h2>${esc(nomeBonito(c.info))}</h2>${ed ? campo('nome', 'Nome', c.meta.nome) : `<p class="msg">${esc(c.info.grupo)} · só de leitura</p>`}
     <label for="f_cor">Cor</label><input id="f_cor" name="cor" type="color" value="${esc(corHex)}">
     <p class="msg">${c.fc.features.length} elementos</p>
+    ${ed ? editorCampos(camposDe(c)) : ''}
+    <div class="dlgb"><button value="tab">Ver tabela de dados</button></div>
     ${ed ? '<div class="dlgb"><button value="ed" class="pri">Acrescentar ou editar elementos</button></div><div class="dlgb"><button value="del" class="dan">Apagar camada</button></div>' : ''}
     <div class="dlgb"><button value="cancel">Fechar</button><button value="ok" class="pri">Gravar</button></div>`,
     (v, fd) => {
+      if (v === 'tab') { abrirTabela(c); return; }
       if (v === 'ed') { fecharPainel(); porAtiva(c.id); return; }
       if (v === 'del') { setTimeout(() => confirmar(`Apagar a camada "${c.meta.nome}" com ${c.fc.features.length} elementos? Vai para o lixo da Drive.`, 'Apagar camada', () => apagarCamada(c)), 50); return; }
       if (ed) {
-        c.meta.nome = String(fd.get('nome') || '').trim() || c.meta.nome; c.meta.cor = fd.get('cor'); c.info.meta = c.meta;
+        c.meta.nome = String(fd.get('nome') || '').trim() || c.meta.nome; c.meta.cor = fd.get('cor'); c.meta.campos = lerEditorCampos(); c.info.meta = c.meta;
         enfileirar(c, {meta: true});
       } else { cores[c.id] = fd.get('cor'); ls.set('gp_cores', cores); }
       desenhar(c); listaCamadas();
     });
+  ligarEditorCampos();
 }
+
 async function apagarCamada(c) {
   if (!String(c.id).startsWith('tmp:')) {
     try { await api('apagarCamada', {id: c.id}); } catch (e) { aviso('Não apaguei', 'Preciso de rede para apagar uma camada. ' + esc(e.message || e)); return; }
@@ -998,8 +1202,10 @@ $('bNova').onclick = () => {
   <div class="seg" id="tipoSeg"><button type="button" data-t="ponto" class="on">Pontos</button><button type="button" data-t="linha">Linhas</button><button type="button" data-t="poligono">Polígonos</button></div>
   <input type="hidden" name="tipo" id="f_tipo" value="ponto">
   <label for="f_cor">Cor</label><input id="f_cor" name="cor" type="color" value="#ffb000">
+  ${editorCampos([])}
   <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Criar e começar</button></div>`,
-  (v, fd) => { const n = String(fd.get('nome') || '').trim(); if (!n) { $('f_nome').focus(); return false; } const c = novaCamada(n, fd.get('tipo'), fd.get('cor')); porAtiva(c.id); });
+  (v, fd) => { const n = String(fd.get('nome') || '').trim(); if (!n) { $('f_nome').focus(); return false; } const c = novaCamada(n, fd.get('tipo'), fd.get('cor'), lerEditorCampos()); porAtiva(c.id); });
+  ligarEditorCampos();
   $('tipoSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('f_tipo').value = b.dataset.t; $('tipoSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
 };
 $('bRecarregar').onclick = () => { fecharPainel(); carregar(); };
