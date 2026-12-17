@@ -1,5 +1,5 @@
 // GISPer — guarda a app no telemóvel para abrir sem rede.
-const VERSAO = 'gisper-2026-12-16a';
+const VERSAO = 'gisper-2026-12-17a';
 const ESSENCIAL = [
   './', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
@@ -19,8 +19,8 @@ self.addEventListener('fetch', e => {
   if (u.hostname.includes('script.google')) return;     // servidor de dados: pela rede
   if (u.hostname.includes('arcgisonline') || u.hostname.includes('dgterritorio') || u.hostname.includes('openstreetmap')) return; // imagens: tratadas na app
   const pagina = r.mode === 'navigate' || u.pathname.endsWith('/index.html');
-  if (pagina) { // rede primeiro (para receber versões novas), guardado se não houver rede
-    e.respondWith(fetch(r).then(res => { const cp = res.clone(); caches.open(VERSAO).then(c => c.put('./index.html', cp)); return res; })
+  if (pagina) { // rede primeiro, sem cache do navegador (para receber logo versões novas), guardado se não houver rede
+    e.respondWith(fetch(u.href, {cache: 'no-cache'}).then(res => { const cp = res.clone(); caches.open(VERSAO).then(c => c.put('./index.html', cp)); return res; })
       .catch(() => caches.match('./index.html')));
     return;
   }
