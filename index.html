@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>GISPer</title>
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="theme-color" content="#151711">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GISPer">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
+<style>
+:root{--bar:rgba(20,22,18,.88);--ink:#f3f2ec;--mut:#b9b7aa;--acc:#ffb000;--red:#e8452c;--ok:#3fbf6f;--line:rgba(255,255,255,.18)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#111;color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#map{position:fixed;inset:0;background:#1d1f19}
+button{font:600 15px system-ui,sans-serif;color:var(--ink);background:transparent;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.bar{position:fixed;left:0;right:0;z-index:1000;background:var(--bar);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#top{top:0;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 6px) 10px 6px}
+#top h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sync{font-size:13px;padding:4px 10px;border-radius:14px;background:rgba(255,255,255,.12);white-space:nowrap}
+#sync.pend{background:var(--acc);color:#111}#sync.err{background:var(--red)}
+.ib{min-width:44px;height:44px;border-radius:10px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.ib:active{background:rgba(255,255,255,.15)}
+#tools{bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:6px 6px calc(env(safe-area-inset-bottom) + 6px)}
+#tools.ed{grid-template-columns:repeat(4,minmax(0,1fr))}
+#tools [data-m]{display:none}
+#tools:not(.ed) [data-m~=ver],#tools.ed.ponto [data-m~=ponto],#tools.ed.linha [data-m~=traco],#tools.ed.poligono [data-m~=traco],#tools.ed [data-m~=ed]{display:flex}
+#edInfo{grid-column:1/-1;align-items:center;gap:8px;font-size:14px;padding:2px 6px 4px}
+#edInfo .sw{width:14px;height:14px;border-radius:3px;flex:none;border:1px solid rgba(255,255,255,.6)}
+#edInfo span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tools .fim{background:rgba(255,255,255,.14)}
+#tools button{flex-direction:column;justify-content:center;text-align:center;line-height:1.15;align-items:center;gap:2px;height:58px;border-radius:12px;font-size:12px}
+#tools button svg{width:24px;height:24px}
+#tools button.on{background:var(--acc);color:#111}
+svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#rec.mapa{top:calc(env(safe-area-inset-top) + 60px);bottom:auto!important;padding:10px}
+#rec.mapa .stats{margin:6px 0}#rec.mapa .row>button{height:42px}
+#dica{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 64px);z-index:1001;background:var(--acc);color:#111;border-radius:14px;padding:10px 12px;display:none;align-items:center;gap:10px;font-weight:600;font-size:15px}
+#dica span{flex:1}#dica button{height:40px;padding:0 14px;border-radius:10px;background:rgba(0,0,0,.15);color:#111}
+body.tocar .leaflet-container{cursor:crosshair}
+#gpsinfo{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 64px);z-index:1000;background:var(--bar);border-radius:10px;padding:6px 10px;font-size:13px;display:none}
+#rec{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:1001;background:var(--bar);border-radius:16px;padding:12px;display:none;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+#rec .tit{display:flex;align-items:center;gap:8px;font-weight:700}
+#rec .dot{width:12px;height:12px;border-radius:50%;background:var(--red);animation:pulse 1.2s infinite}
+#rec.pausa .dot{background:var(--mut);animation:none}
+@keyframes pulse{50%{opacity:.3}}
+#rec .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0;font-size:13px;color:var(--mut)}
+#rec .stats b{display:block;font-size:20px;color:var(--ink)}
+.seg{display:flex;background:rgba(255,255,255,.1);border-radius:10px;padding:3px;margin-top:8px}
+.seg button{flex:1;height:38px;border-radius:8px;font-size:14px}
+.seg button.on{background:var(--ink);color:#111}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>button{flex:1 1 30%;height:48px;border-radius:12px;background:rgba(255,255,255,.14);font-size:15px}
+.row>button.pri{background:var(--acc);color:#111}
+.row>button.dan{background:var(--red)}
+#painel{position:fixed;top:0;left:0;right:0;bottom:0;z-index:1002;background:#1b1d17;display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#painel.open{display:block}
+#painel .cab{position:sticky;top:0;z-index:2;background:#1b1d17;padding-top:env(safe-area-inset-top)}
+#painel .cab,#painel .corpo{max-width:640px;margin:0 auto}
+#painel header{display:flex;align-items:center;padding:8px 8px 8px 16px;border-bottom:1px solid var(--line)}
+#painel header h2{flex:1;margin:0;font-size:18px}
+#painel .corpo{padding:8px 12px calc(env(safe-area-inset-bottom) + 40px)}
+#abas{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line)}
+#abas button{flex:1;height:44px;border-radius:10px;background:rgba(255,255,255,.1);font-size:15px}
+#abas button.on{background:var(--acc);color:#111}
+.vista{display:none}.vista.on{display:block}
+.mais{width:100%;height:48px;border-radius:12px;background:var(--acc);color:#111;margin-top:12px}
+#versao{font-size:11px;color:var(--mut);margin-top:16px}
+#painel h3{font-size:13px;color:var(--mut);font-weight:600;margin:16px 4px 6px}
+.cam{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line)}
+.cam input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
+.cam .sw{width:16px;height:16px;border-radius:4px;flex:none;border:1px solid rgba(255,255,255,.5)}
+.cam .nm{flex:1}.cam .nm small{display:block;color:var(--mut);font-size:12px}
+.cam button{width:40px;height:40px;border-radius:8px;flex:none}
+#procura{margin-bottom:6px}
+details{border-bottom:1px solid var(--line)}
+summary{padding:12px 4px;font-weight:600;cursor:pointer;list-style-position:inside}
+summary small{color:var(--mut);font-weight:400;margin-left:4px}
+.bi{display:flex;width:100%;align-items:center;gap:8px;min-height:44px;padding:6px 8px 6px 18px;text-align:left;border-radius:8px;font-weight:400}
+.bi span{flex:1}.bi small{color:var(--mut);white-space:nowrap}
+.bi.on{background:rgba(255,176,0,.15)}.bi.on small{color:var(--acc)}
+.bi:disabled{opacity:.45}
+#veu{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1001;display:none}
+#veu.open{display:block}
+dialog{border:0;border-radius:16px;background:#22251e;color:var(--ink);width:min(440px,94vw);padding:16px;max-height:88vh;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h2{margin:0 0 12px;font-size:19px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;font:16px system-ui,sans-serif;color:var(--ink);background:#14160f;border:1px solid var(--line);border-radius:10px;padding:10px}
+input[type=color]{height:44px;padding:4px}
+textarea{min-height:70px;resize:vertical}
+.xw{position:relative}.xw input{padding-right:40px}
+.xw .x{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:8px;color:var(--mut);font-size:20px;line-height:1}
+.dlgb{display:flex;gap:8px;margin-top:16px}
+.dlgb button{flex:1;height:48px;border-radius:12px;background:rgba(255,255,255,.14)}
+.dlgb button.pri{background:var(--acc);color:#111}
+.dlgb button.dan{background:var(--red)}
+.msg{font-size:13px;color:var(--mut);margin-top:8px}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#22251e;color:var(--ink)}
+.leaflet-popup-content{margin:12px 14px;font-size:14px;min-width:200px}
+.leaflet-popup-content h4{margin:0 0 6px;font-size:16px}
+.leaflet-popup-content table{border-collapse:collapse;width:100%;margin-bottom:8px}
+.leaflet-popup-content td{padding:2px 0;vertical-align:top}.leaflet-popup-content td:first-child{color:var(--mut);padding-right:10px;white-space:nowrap}
+.pb{display:flex;gap:6px;flex-wrap:wrap}.pb button{flex:1;height:40px;border-radius:10px;background:rgba(255,255,255,.14);font-size:13px;padding:0 8px}
+.pb button.dan{background:var(--red)}
+.leaflet-container a.leaflet-popup-close-button{color:var(--mut)}
+.rot{background:none;border:0;box-shadow:none;color:#fff;font:700 12px system-ui,sans-serif;text-shadow:0 0 3px #000,0 0 3px #000}
+.rot::before{display:none}
+.mk{display:block;border:2px solid #fff;box-shadow:0 0 2px #000}
+.me{width:18px;height:18px;border-radius:50%;background:#1e88ff;border:3px solid #fff;box-shadow:0 0 0 2px rgba(30,136,255,.4),0 0 6px #000}
+#editbar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 64px);z-index:1001;background:var(--bar);border-radius:14px;padding:10px;display:none}
+#editbar p{margin:0 0 8px;font-size:14px}
+#loading{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#151711;font-size:16px;color:var(--mut)}
+.leaflet-control-attribution{font-size:10px;background:rgba(0,0,0,.5)!important;color:#ccc}.leaflet-control-attribution a{color:#ddd}
+.leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 74px)}
+body.editar .leaflet-bottom{bottom:calc(env(safe-area-inset-bottom) + 112px)}
+body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
+.leaflet-top{top:calc(env(safe-area-inset-top) + 58px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="loading"><img src="icon-192.png" alt="" style="width:96px;height:96px;border-radius:22px;margin-bottom:14px"><span id="loadTxt">A abrir o mapa…</span></div>
+<div id="map"></div>
+
+<div id="top" class="bar">
+  <img src="icon-192.png" alt="" style="width:30px;height:30px;border-radius:7px;flex:none"><h1>GISPer</h1>
+  <span id="sync">—</span>
+  <button class="ib" id="bCentro" aria-label="Ver a herdade toda"><svg viewBox="0 0 24 24"><path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"/></svg></button>
+  <button class="ib" id="bCamadas" aria-label="Camadas"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5zM2 13l10 5 10-5M2 18l10 5 10-5"/></svg></button>
+</div>
+
+<div id="gpsinfo"></div>
+<div id="dica"><span id="dicaTxt">Toque no mapa onde quer pôr o ponto.</span><button id="bDicaNo">Cancelar</button></div>
+
+<div id="editbar">
+  <p id="editTxt">Arraste os vértices. Toque no meio de um lado para acrescentar um vértice.</p>
+  <div class="row"><button class="pri" id="bEditOk">Gravar forma</button><button id="bEditNo">Cancelar</button></div>
+</div>
+
+<div id="rec">
+  <div class="tit"><span class="dot"></span><span id="recTit">A gravar linha</span></div>
+  <div class="seg" id="recModo"><button data-m="auto" class="on">Automático</button><button data-m="manual">Marcar vértices</button></div>
+  <div class="stats">
+    <div><b id="sPts">0</b>pontos</div>
+    <div><b id="sDist">0 m</b><span id="sDistL">comprimento</span></div>
+    <div><b id="sAcc">—</b>precisão GPS</div>
+  </div>
+  <div class="row">
+    <button id="bMarcar" class="pri" style="display:none">Marcar aqui</button>
+    <button id="bDesfazer">Desfazer último</button>
+    <button id="bPausa">Pausar</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="bFim" class="pri">Terminar</button>
+    <button id="bCancRec" class="dan">Cancelar</button>
+  </div>
+</div>
+
+<div id="tools" class="bar">
+  <div id="edInfo" data-m="ed"><i class="sw" id="edCor"></i><span id="edNome"></span><button class="ib" id="bEdFim" style="height:34px;min-width:auto;padding:0 12px;flex-direction:row;background:rgba(255,255,255,.14);font-size:13px">Terminar edição</button></div>
+  <button id="bGps" data-m="ver ed"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>GPS</button>
+  <button id="bNova" data-m="ver"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nova camada</button>
+  <button id="bAdd" data-m="ver"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5zM2 13l10 5 10-5M2 18l10 5 10-5"/></svg>Adicionar camada</button>
+  <button id="bPonto" data-m="ponto"><svg viewBox="0 0 24 24"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>Ponto no GPS</button>
+  <button id="bTocar" data-m="ponto"><svg viewBox="0 0 24 24"><path d="M9 11V5a2 2 0 0 1 4 0v6M13 9a2 2 0 0 1 4 0v3a7 7 0 0 1-7 7 6 6 0 0 1-5-3l-2-4a2 2 0 0 1 3-2l2 2"/></svg>Tocar no mapa</button>
+  <button id="bAndar" data-m="traco"><svg viewBox="0 0 24 24"><path d="M3 19l6-8 5 4 7-10"/><circle cx="3" cy="19" r="1.5"/><circle cx="21" cy="5" r="1.5"/></svg>Gravar a andar</button>
+  <button id="bDesenhar" data-m="traco"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg>Desenhar no mapa</button>
+  <button id="bAddEd" data-m="ed"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5zM2 13l10 5 10-5M2 18l10 5 10-5"/></svg>Camadas</button>
+</div>
+
+<div id="veu"></div>
+<aside id="painel" aria-label="Camadas">
+  <div class="cab"><header><h2>Camadas</h2><button class="ib" id="bFechaPainel" aria-label="Fechar">✕</button></header>
+  <div id="abas"><button data-v="vMapa" class="on">No mapa</button><button data-v="vBiblio">＋ Biblioteca</button></div></div>
+  <div class="corpo">
+    <div class="vista on" id="vMapa">
+      <h3>Fundo</h3>
+      <div class="seg" id="fundo"><button data-f="dgt" class="on">Satélite DGT</button><button data-f="sat">Satélite Esri</button><button data-f="mapa">Mapa</button><button data-f="nada">Nenhum</button></div>
+      <h3>No mapa</h3>
+      <div id="lista"></div>
+      <button class="mais" id="bIrBiblio">＋ Acrescentar camadas</button>
+      <h3>Sem rede</h3>
+      <p class="msg" style="margin-top:0">Guarda neste telemóvel a imagem de satélite da herdade (a do fundo escolhido: DGT ou Esri) (cerca de 2300 imagens, 40 a 70 MB). Fazer com Wi-Fi. As camadas que estão no mapa também ficam guardadas.</p>
+      <div class="row"><button id="bSat" class="pri">Guardar satélite para sem rede</button></div>
+      <p id="satEstado" class="msg"></p>
+      <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
+      <p id="versao">GISPer · versão de 16 dez 2026</p>
+    </div>
+    <div class="vista" id="vBiblio">
+      <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
+      <input id="procura" type="search" placeholder="Procurar camada (ex.: julho 2025)" autocomplete="off">
+      <div id="biblio"></div>
+      <p class="msg">A biblioteca mostra as camadas das pastas de dados da Drive (só de leitura). As camadas criadas na app ficam em "As minhas camadas" e podem ser editadas.</p>
+    </div>
+  </div>
+</aside>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js"></script>
+<script>
+{
+/* ---------- Configuração ---------- */
+// Só para o modo independente (página alojada fora do Apps Script): link /exec da app e a CHAVE do Code.gs.
+const API_URL = 'https://script.google.com/macros/s/AKfycbwMzYePkr6xlA_AUtC2h79X4NgiDhENSI-tH47WO-dvU9uyE7aoBl33Ath4bZRxNoXa/exec';
+const MIN_DIST = 4;      // metros entre pontos gravados em modo automático
+const MAX_ACC = 20;      // ignora posições com precisão pior que isto (m)
+const CORES_ESP = {Raposa:'#ff5a1f','Saca-rabos':'#b07a3c',Gato:'#2f7bff'};
+
+/* ---------- Utilitários ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-6);
+const z2 = n => String(n).padStart(2, '0');
+const agora = () => { const d = new Date(); return `${d.getFullYear()}-${z2(d.getMonth()+1)}-${z2(d.getDate())} ${z2(d.getHours())}:${z2(d.getMinutes())}`; };
+const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+             set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const R = 6371008.8, rad = x => x * Math.PI / 180;
+function distM(a, b) { // [lat,lng]
+  const dLa = rad(b[0]-a[0]), dLo = rad(b[1]-a[1]);
+  const h = Math.sin(dLa/2)**2 + Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLo/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function compr(ll) { let s = 0; for (let i = 1; i < ll.length; i++) s += distM(ll[i-1], ll[i]); return s; }
+function areaM2(ll) { // anel [lat,lng], projeção local
+  if (ll.length < 3) return 0;
+  const la0 = rad(ll[0][0]), k = Math.cos(la0);
+  const p = ll.map(q => [rad(q[1]) * R * k, rad(q[0]) * R]);
+  let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i+1) % p.length]; s += a[0]*b[1] - b[0]*a[1]; }
+  return Math.abs(s / 2);
+}
+const fmtM = m => m >= 1000 ? (m/1000).toFixed(2).replace('.', ',') + ' km' : Math.round(m) + ' m';
+const fmtHa = m2 => (m2/10000).toFixed(m2 < 100000 ? 2 : 1).replace('.', ',') + ' ha';
+function medidas(g) {
+  if (!g) return '';
+  if (g.type === 'LineString') return fmtM(compr(g.coordinates.map(c => [c[1], c[0]])));
+  if (g.type === 'MultiLineString') return fmtM(g.coordinates.reduce((s, l) => s + compr(l.map(c => [c[1], c[0]])), 0));
+  if (g.type === 'Polygon') return fmtHa(areaM2(g.coordinates[0].map(c => [c[1], c[0]])));
+  if (g.type === 'MultiPolygon') return fmtHa(g.coordinates.reduce((s, p) => s + areaM2(p[0].map(c => [c[1], c[0]])), 0));
+  return '';
+}
+const tipoDe = g => /Point/.test(g.type) ? 'ponto' : /LineString/.test(g.type) ? 'linha' : 'poligono';
+const TIPO_TXT = {ponto:'pontos', linha:'linhas', poligono:'polígonos'};
+
+/* ---------- Ligação ao servidor ---------- */
+function api(acao, dados) {
+  const chave = ls.get('gp_chave', '');
+  const corpo = JSON.stringify(Object.assign({}, dados || {}, {acao, chave}));
+  return fetch(API_URL, {method: 'POST', body: corpo, headers: {'Content-Type': 'text/plain;charset=utf-8'}, redirect: 'follow'})
+    .then(r => { if (!r.ok) throw new Error('Servidor respondeu ' + r.status); return r.json(); })
+    .then(r => { if (r && r.erro) { if (/chave/i.test(r.erro)) pedirChave(true); throw new Error(r.erro); } return r; });
+}
+let aPedirChave = false;
+function pedirChave(errada) {
+  if (aPedirChave) return; aPedirChave = true;
+  setTimeout(() => abrirDlg(`<h2>Chave de acesso</h2><p class="msg">${errada ? 'A chave não está certa. ' : ''}Escreva a chave que recebeu por email. Só é preciso uma vez neste telemóvel.</p>
+    <label for="f_chave">Chave</label><input id="f_chave" name="chave" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="dlgb"><button value="ok" class="pri">Entrar</button></div>`,
+    (v, fd) => { const k = String(fd.get('chave') || '').trim(); if (!k) return false; ls.set('gp_chave', k); aPedirChave = false; arrancar(); }), 50);
+}
+
+/* ---------- Mapa ---------- */
+const map = L.map('map', {zoomControl:false, maxZoom:21, zoomSnap:0.25});
+L.control.zoom({position:'bottomright'}).addTo(map);
+L.control.scale({imperial:false, position:'bottomleft'}).addTo(map);
+/* ---------- Satélite guardado no telemóvel (para usar sem rede) ---------- */
+const SAT_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const DGT_WMS = 'https://ortos.dgterritorio.gov.pt/wms/ortosat2023';
+const M = 20037508.342789244;
+function urlDGT(c) { // imagem OrtoSat2023 da DGT (dados abertos), pedida em quadrados iguais aos do mapa
+  const t = 2 * M / 2 ** c.z, x0 = -M + c.x * t, y1 = M - c.y * t;
+  return `${DGT_WMS}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ortoSat2023-CorVerdadeira&STYLES=&CRS=EPSG:3857&BBOX=${x0},${y1 - t},${x0 + t},${y1}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg`;
+}
+const FONTES_SAT = {dgt: urlDGT, esri: c => L.Util.template(SAT_URL, c)};
+const SAT_Z = [12, 17];               // zooms guardados
+let SAT_CAIXA = ls.get('gp_config', {}).caixa || null; // sul, oeste, norte, este (vem do servidor)
+let tilesDB = null;
+function abrirTiles() {
+  if (tilesDB) return Promise.resolve(tilesDB);
+  return new Promise((ok, ko) => {
+    let r; try { r = indexedDB.open('gp_tiles', 1); } catch (e) { ko(e); return; }
+    r.onupgradeneeded = () => r.result.createObjectStore('t');
+    r.onsuccess = () => { tilesDB = r.result; ok(tilesDB); };
+    r.onerror = () => ko(r.error);
+  });
+}
+function tileGet(k) { return abrirTiles().then(db => new Promise(ok => { const q = db.transaction('t').objectStore('t').get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); })).catch(() => null); }
+function tilePut(k, blob) { return abrirTiles().then(db => new Promise(ok => { const tx = db.transaction('t', 'readwrite'); tx.objectStore('t').put(blob, k); tx.oncomplete = () => ok(true); tx.onerror = () => ok(false); })); }
+function tilesLimpar() { return abrirTiles().then(db => new Promise(ok => { const tx = db.transaction('t', 'readwrite'); tx.objectStore('t').clear(); tx.oncomplete = () => ok(); })); }
+const SatGuardado = L.TileLayer.extend({
+  createTile(c, done) {
+    const img = document.createElement('img'); img.alt = '';
+    const fonte = this.options.fonte || 'esri';
+    const k = (fonte === 'esri' ? '' : fonte + '/') + `${c.z}/${c.x}/${c.y}`;
+    img.onload = () => done(null, img); img.onerror = () => done(new Error('sem imagem'), img);
+    tileGet(k).then(b => {
+      if (b) img.src = URL.createObjectURL(b);
+      else if (navigator.onLine) img.src = FONTES_SAT[fonte](c);
+      else done(new Error('sem rede'), img);
+    });
+    return img;
+  }
+});
+function lon2x(lon, z) { return Math.floor((lon + 180) / 360 * 2 ** z); }
+function lat2y(lat, z) { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z); }
+function listaTiles() {
+  const [s, w, n, e] = SAT_CAIXA, out = [];
+  for (let z = SAT_Z[0]; z <= SAT_Z[1]; z++)
+    for (let x = lon2x(w, z); x <= lon2x(e, z); x++)
+      for (let y = lat2y(n, z); y <= lat2y(s, z); y++) out.push({z, x, y});
+  return out;
+}
+let aDescarregar = false;
+async function descarregarSat() {
+  if (aDescarregar) return;
+  if (!navigator.onLine) { aviso('Sem rede', 'Para guardar o satélite é preciso ter rede (de preferência Wi-Fi).'); return; }
+  const fonte = fundo === 'sat' ? 'esri' : 'dgt';
+  if (!SAT_CAIXA) { aviso('Ainda não', 'Abra a app uma vez com rede antes de guardar o satélite.'); return; }
+  const lista = listaTiles(); aDescarregar = true;
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+  let feitos = 0, bytes = 0, falhas = 0, parar = false;
+  abrirDlg(`<h2>A guardar o satélite</h2><p id="satProg" class="msg">A começar…</p><div class="dlgb"><button value="cancel">Parar</button></div>`, () => {}, () => { parar = true; });
+  const prog = () => { const el = $('satProg'); if (el) el.textContent = `${feitos} de ${lista.length} imagens · ${(bytes / 1e6).toFixed(1).replace('.', ',')} MB${falhas ? ` · ${falhas} falharam` : ''}`; };
+  let i = 0;
+  async function trabalhador() {
+    while (i < lista.length && !parar) {
+      const t = lista[i++], k = (fonte === 'esri' ? '' : fonte + '/') + `${t.z}/${t.x}/${t.y}`;
+      try {
+        if (!(await tileGet(k))) {
+          const r = await fetch(FONTES_SAT[fonte](t));
+          if (!r.ok) throw new Error(r.status);
+          const b = await r.blob(); bytes += b.size; await tilePut(k, b);
+        }
+      } catch (e) { falhas++; }
+      feitos++; if (feitos % 10 === 0 || feitos === lista.length) prog();
+    }
+  }
+  await Promise.all([1, 2, 3, 4, 5, 6].map(trabalhador));
+  aDescarregar = false;
+  if (dlg.open) dlg.close();
+  const info = {data: agora(), n: feitos - falhas, total: lista.length, mb: +(bytes / 1e6).toFixed(1), fonte};
+  if (!parar) ls.set('gp_sat', info);
+  estadoSat();
+  aviso(parar ? 'Parado' : 'Satélite guardado', parar ? 'Pode continuar mais tarde: o que já foi guardado fica.' : `Ficaram guardadas ${info.n} imagens da herdade${falhas ? ` (${falhas} falharam; volte a carregar no botão para tentar de novo)` : ''}. Sem rede, o mapa mostra-as até ao zoom ${SAT_Z[1]}.`);
+}
+function estadoSat() {
+  const el = $('satEstado'); if (!el) return;
+  const s = ls.get('gp_sat', null);
+  el.textContent = s ? `Guardado a ${s.data} (${s.n} imagens, ${s.fonte === 'esri' ? 'Esri' : 'DGT'}).` : 'Ainda não guardado neste telemóvel.';
+}
+
+const fundos = {
+  dgt: new SatGuardado('', {fonte: 'dgt', maxNativeZoom:19, maxZoom:21, attribution:'Imagem OrtoSat2023 © DGT'}),
+  dgtOff: new SatGuardado('', {fonte: 'dgt', maxNativeZoom:SAT_Z[1], maxZoom:21, attribution:'Imagem OrtoSat2023 © DGT (guardada)'}),
+  sat: new SatGuardado(SAT_URL, {fonte: 'esri', maxNativeZoom:19, maxZoom:21, attribution:'Imagem © Esri, Maxar, Earthstar Geographics'}),
+  satOff: new SatGuardado(SAT_URL, {fonte: 'esri', maxNativeZoom:SAT_Z[1], maxZoom:21, attribution:'Imagem © Esri, Maxar, Earthstar Geographics (guardada)'}),
+  mapa: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxNativeZoom:19, maxZoom:21, attribution:'© OpenStreetMap'}),
+  nada: null
+};
+let fundo = ls.get('gp_fundo2', 'dgt');
+function porFundo(f) {
+  Object.values(fundos).forEach(t => t && map.removeLayer(t));
+  const real = !navigator.onLine && fundos[f + 'Off'] ? f + 'Off' : f;
+  if (fundos[real]) fundos[real].addTo(map);
+  fundo = f; ls.set('gp_fundo2', f);
+  document.querySelectorAll('#fundo button').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+}
+porFundo(fundo);
+window.addEventListener('online', () => porFundo(fundo));
+window.addEventListener('offline', () => porFundo(fundo));
+{ const c0 = ls.get('gp_config', {}).centro; c0 ? map.setView(c0, 13) : map.setView([39.5, -8], 6); }
+map.pm.setGlobalOptions({snappable:false, markerStyle:{icon: L.divIcon({className:'', html:'<span class="mk" style="width:16px;height:16px;border-radius:50%;background:#ffb000"></span>', iconSize:[16,16], iconAnchor:[8,8]})}});
+try { map.pm.setLang('pt_br'); } catch (e) {}
+
+/* ---------- Camadas: biblioteca e mapa ---------- */
+let catalogo = [];                 // tudo o que existe (servidor)
+const carregadas = {};             // id -> {id, info, meta, fc, grupo, visivel}
+let noMapa = ls.get('gp_mapa', null); // ids no mapa, por ordem
+let cores = ls.get('gp_cores', {});
+let fila = ls.get('gp_fila', []); fila.forEach(x => x.env = false);
+const canvas = L.canvas({padding: .5});
+let CENTRO = ls.get('gp_config', {}).centro || null;
+const MARGEM = {paddingTopLeft: [16, 70], paddingBottomRight: [16, 100]}; // barras de cima e de baixo
+const ORDEM_GRUPOS = ['Base', 'As minhas camadas', 'Batidas', 'Contagens', 'Habitat', 'Predadores', 'Estudo de capturas', 'Batidas, uma a uma'];
+const MESES = {Marco:'março', Julho:'julho', Janeiro:'janeiro'};
+
+function nomeBonito(i) {
+  if (i.editavel) return (i.meta && i.meta.nome) || i.nome;
+  const n = i.nome; let m;
+  if (i.papel === 'limite') return 'Extrema da propriedade';
+  if (/^Zonas_dos_Guardas/i.test(n)) return 'Zonas dos guardas';
+  if (/^Batidas_Todas/i.test(n)) return 'Todas as batidas';
+  if ((m = n.match(/^Contagem_(\d{4})_\d\d_(\w+)/))) return `Contagem ${MESES[m[2]] || m[2]} ${m[1]}`;
+  if ((m = n.match(/^Sementeira_?(\d{4})/i))) return `Sementeira ${m[1]}`;
+  if ((m = n.match(/Predadores_(\d{4})/i))) return `Predadores ${m[1]}`;
+  if ((m = n.match(/^Barragens_?(\d{4})/i))) return `Barragens ${m[1]}`;
+  if (/^Solos/i.test(n)) return 'Solos';
+  if (/^Montes/i.test(n)) return 'Montes';
+  if (/^declives/i.test(n)) return 'Declives';
+  if (/^Comedouros_Zona_Estudo/i.test(n)) return 'Comedouros da zona de estudo';
+  if (/^Zona_Estudo/i.test(n)) return 'Zona de estudo';
+  if (/^Batida_/i.test(n)) return n.replace(/^Batida_/, '').replace(/_/g, ' ');
+  return n.replace(/_/g, ' ').replace(/([a-z])(\d)/gi, '$1 $2');
+}
+const ordemNome = i => { const y = (i.nome.match(/(\d{4})/) || [])[1]; return (y ? String(9999 - y) : 'Z') + nomeBonito(i); };
+
+/* Estilo de cada camada: tirado do nome do ficheiro (camadas da biblioteca) ou da camada (as minhas). */
+function hashCor(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return `hsl(${h % 360},70%,55%)`; }
+const ESP_COR = {Raposa:'#ff5a1f', 'Saca-rabos':'#b07a3c', Gato:'#2f7bff'};
+function especieDe(p) {
+  if (p.especie) return p.especie;
+  if (+p.Raposa || +p.Raposas) return 'Raposa';
+  if (+p.SR || +p.Sacarabos) return 'Saca-rabos';
+  if (+p.Gato || +p.Gatos) return 'Gato';
+  return '';
+}
+function estiloDe(c) {
+  const n = c.info.nome, cor = cores[c.id];
+  if (c.info.editavel) return {cor: c.meta.cor || '#ffb000', simbolo: c.meta.simbolo || 'circulo', rotulo: c.meta.rotulo, tipo: c.meta.tipo};
+  if (c.info.papel === 'limite') return {cor: cor || '#ffffff', contorno: true, peso: 3};
+  if (/^Zonas_dos_Guardas/i.test(n)) return {cor: cor || '#ffe08a', contorno: true, traco: '6 5', rotulo: 'nome'};
+  if (/^Batida/i.test(n)) return {cor: cor || '#ff4fd8', contorno: true, rotulo: 'nome'};
+  if (/^Contagem_\d{4}_03/i.test(n)) return {cor: cor || '#7CFC00', raio: p => 3 + Math.sqrt(+p.Total || 1) * 1.6};
+  if (/^Contagem_\d{4}_07/i.test(n)) return {cor: cor || '#ffffff', corPonto: p => (+p.Juvenis > 0 ? (cor || '#ff9800') : '#ffffff'), raio: p => 3 + Math.sqrt(+p.Total || 1) * 1.6};
+  if (/^Sementeira/i.test(n)) return {cor: cor || '#5cd65c', encher: .35};
+  if (/^Barragens/i.test(n)) return {cor: cor || '#3fa9ff', encher: .6};
+  if (/^Solos/i.test(n)) return {cor: cor || '#d9b38c', encher: .35, corPol: p => cor || hashCor(p.GRUPOS || p.SOLOS_PORT || p.ID)};
+  if (/^declives/i.test(n)) return {cor: '#ff7043', encher: .35, corPol: p => ['#2e7d32', '#9ccc65', '#ffee58', '#ffa726', '#e53935'][(+p.codigo_classe || 1) - 1]};
+  if (/^Montes/i.test(n)) return {cor: cor || '#ffffff', simbolo: 'quadrado', rotulo: 'nome'};
+  if (/^Comedouros_Zona_Estudo/i.test(n)) return {cor: cor || '#ff8a00', raio: () => 6, rotulo: 'Comedouro'};
+  if (/^Zona_Estudo/i.test(n)) return {cor: cor || '#00e5ff', contorno: true, peso: 3};
+  if (/^Comedouros/i.test(n)) return {cor: cor || '#ffd400', raio: () => 4.5};
+  if (/^Bebedouros/i.test(n)) return {cor: cor || '#00d5ff', raio: () => 4.5};
+  if (/^Caixas/i.test(n)) return {cor: cor || '#111111', simbolo: 'quadrado'};
+  if (/^Collarum/i.test(n)) return {cor: cor || '#f2c200', simbolo: 'losango'};
+  if (/Predadores/i.test(n)) return {cor: cor || '#ff5a1f', corPonto: p => ESP_COR[especieDe(p)] || '#ff5a1f', raio: () => 6};
+  return {cor: cor || hashCor(n), encher: .3};
+}
+function iconeDiv(simb, cor, s) {
+  if (simb === 'quadrado') return L.divIcon({className:'', html:`<span class="mk" style="width:${s}px;height:${s}px;background:${cor}"></span>`, iconSize:[s,s], iconAnchor:[s/2,s/2]});
+  if (simb === 'losango') return L.divIcon({className:'', html:`<span class="mk" style="width:${s-1}px;height:${s-1}px;background:${cor};transform:rotate(45deg)"></span>`, iconSize:[s,s], iconAnchor:[s/2,s/2]});
+  return L.divIcon({className:'', html:`<span class="mk" style="width:${s}px;height:${s}px;border-radius:50%;background:${cor}"></span>`, iconSize:[s,s], iconAnchor:[s/2,s/2]});
+}
+function desenhar(c) {
+  if (c.grupo) map.removeLayer(c.grupo);
+  const e = estiloDe(c), ed = c.info.editavel;
+  c.grupo = L.geoJSON(c.fc, {
+    style: f => e.contorno ? {color: e.cor, weight: e.peso || 2, fill: false, dashArray: e.traco || null}
+      : (f.geometry && /Line/.test(f.geometry.type)) ? {color: e.cor, weight: 4, opacity: .95}
+      : {color: e.corPol ? e.corPol(f.properties || {}) : e.cor, weight: 1.5, fillColor: e.corPol ? e.corPol(f.properties || {}) : e.cor, fillOpacity: e.encher != null ? e.encher : .25},
+    pointToLayer: (f, ll) => {
+      const p = f.properties || {};
+      if (ed || e.simbolo === 'quadrado' || e.simbolo === 'losango') return L.marker(ll, {icon: iconeDiv(e.simbolo, e.corPonto ? e.corPonto(p) : e.cor, ed ? 16 : 13)});
+      return L.circleMarker(ll, {renderer: canvas, radius: e.raio ? e.raio(p) : 5, color: '#000', weight: 1, fillColor: e.corPonto ? e.corPonto(p) : e.cor, fillOpacity: .9});
+    },
+    onEachFeature: (f, l) => {
+      l._cam = c; l._ft = f;
+      l.bindPopup(() => popupHtml(c, f), {maxWidth: 300});
+      const r = e.rotulo, p = f.properties || {};
+      if (r && p[r] != null && p[r] !== '') l.bindTooltip(esc(p[r]), {permanent: true, direction: 'center', className: 'rot'});
+    }
+  });
+  if (c.visivel) c.grupo.addTo(map);
+}
+const ESCONDER = /^(_id|GlobalID.*|OBJECTID.*|esri.*|Shape__.*|Ficheiro_Origem|ficheiro_origem|Creator|Editor|CreationDate|EditDate|longitude|latitude|Longitude|Latitude|centro_lon|centro_lat)$/;
+const ROT = {nome:'Nome', nota:'Nota', criado:'Criado', editado:'Editado', metodo:'Método', precisao:'Precisão média', inicio:'Início'};
+function popupHtml(c, f) {
+  const p = f.properties || {};
+  const tit = p.nome || p.Nome || p.Collarum || (p.Comedouro != null ? 'Comedouro ' + p.Comedouro : '') || p.ID || nomeBonito(c.info);
+  const linhas = Object.keys(p).filter(k => !ESCONDER.test(k) && k !== 'nome' && p[k] !== null && p[k] !== '' && p[k] !== false).map(k => `<tr><td>${esc(ROT[k] || k.replace(/_/g, ' '))}</td><td>${esc(p[k])}</td></tr>`).join('');
+  const med = medidas(f.geometry);
+  return `<h4>${esc(tit)}</h4><table>${med ? `<tr><td>${f.geometry.type.includes('Polygon') ? 'Área' : 'Comprimento'}</td><td><b>${med}</b></td></tr>` : ''}<tr><td>Camada</td><td>${esc(nomeBonito(c.info))}</td></tr>${linhas}</table>` +
+    (c.info.editavel ? `<div class="pb"><button data-a="edit">Editar dados</button><button data-a="forma">Mudar forma</button><button data-a="del" class="dan">Apagar</button></div>` : '');
+}
+map.on('popupopen', e => {
+  if (map.pm.globalDrawModeEnabled() || emEdicao || tocarPonto || (rec && rec.modo === 'mapa')) { map.closePopup(); return; }
+  const l = e.popup._source, pb = e.popup.getElement().querySelector('.pb'); if (!l || !l._cam || !pb) return;
+  pb.onclick = ev => {
+    const a = ev.target.dataset && ev.target.dataset.a; if (!a) return;
+    map.closePopup();
+    if (a === 'edit') editarDados(l._cam, l._ft);
+    if (a === 'forma') editarForma(l._cam, l._ft, l);
+    if (a === 'del') confirmar(`Apagar "${l._ft.properties.nome || 'elemento'}" da camada ${nomeBonito(l._cam.info)}?`, 'Apagar', () => apagarFt(l._cam, l._ft));
+  };
+});
+
+/* Ler uma camada (do telemóvel se já foi lida, senão da Drive) */
+const LONGE = 0.2; // graus: ignora elementos fora da herdade (ex.: polígonos em Lisboa)
+function perto(g) {
+  let c = g && g.coordinates; if (!c) return true;
+  while (Array.isArray(c[0])) c = c[0];
+  return !CENTRO || (Math.abs(c[1] - CENTRO[0]) < LONGE && Math.abs(c[0] - CENTRO[1]) < LONGE);
+}
+function guardarCache(id, txt) { try { localStorage.setItem('gp_c_' + id, txt); } catch (e) { try { localStorage.removeItem('gp_c_' + id); } catch (e2) {} } }
+function lerCache(id) { try { return localStorage.getItem('gp_c_' + id); } catch (e) { return null; } }
+async function carregarCamada(info) {
+  if (carregadas[info.id]) return carregadas[info.id];
+  let txt = null;
+  try { txt = (await api('ler', {id: info.id})).conteudo; guardarCache(info.id, txt); }
+  catch (e) { txt = lerCache(info.id); if (!txt) throw e; }
+  const fc = JSON.parse(txt);
+  fc.features = (fc.features || []).filter(f => f && f.geometry && perto(f.geometry));
+  fc.features.forEach(f => { f.properties = f.properties || {}; if (info.editavel && !f.properties._id) f.properties._id = uid(); });
+  const meta = Object.assign({nome: info.nome, tipo: fc.features[0] ? tipoDe(fc.features[0].geometry) : 'ponto'}, info.meta || {}, fc.app || {});
+  const c = {id: info.id, info, meta, fc, visivel: true};
+  carregadas[info.id] = c;
+  aplicarFilaLocal(c);
+  return c;
+}
+const aCarregar = new Set();
+async function porNoMapa(id, zoom) {
+  const info = catalogo.find(i => i.id === id); if (!info) return;
+  if (info.grande) { aviso('Camada grande demais', `${esc(nomeBonito(info))} tem ${(info.bytes / 1e6).toFixed(1).replace('.', ',')} MB e é pesada demais para o telemóvel.`); return; }
+  if (!noMapa.includes(id)) { noMapa.push(id); ls.set('gp_mapa', noMapa); }
+  aCarregar.add(id); listaCamadas();
+  try {
+    const c = await carregarCamada(info); c.visivel = true; desenhar(c);
+    if (zoom && c.fc.features.length) map.fitBounds(c.grupo.getBounds(), Object.assign({maxZoom: 18}, MARGEM));
+  } catch (e) {
+    noMapa = noMapa.filter(x => x !== id); ls.set('gp_mapa', noMapa);
+    aviso('Não consegui abrir', `${esc(nomeBonito(info))}: ${esc(e.message || e)}`);
+  }
+  aCarregar.delete(id); listaCamadas();
+}
+function tirarDoMapa(id) {
+  if (ls.get('gp_ativa', null) === id) { ls.set('gp_ativa', null); barra(); }
+  noMapa = noMapa.filter(x => x !== id); ls.set('gp_mapa', noMapa);
+  const c = carregadas[id]; if (c && c.grupo) map.removeLayer(c.grupo);
+  if (c && !c.info.editavel) { delete carregadas[id]; try { localStorage.removeItem('gp_c_' + id); } catch (e) {} }
+  else if (c) c.visivel = false;
+  listaCamadas();
+}
+
+/* Painel: no mapa + biblioteca */
+let filtro = '';
+const abertos = new Set(ls.get('gp_grupos', ['Base', 'As minhas camadas']));
+function itemMapa(i) {
+  const c = carregadas[i.id], a = aCarregar.has(i.id);
+  const e = c ? estiloDe(c) : {cor: '#888'};
+  const n = c ? c.fc.features.length : null;
+  return `<div class="cam" data-id="${esc(i.id)}">
+    <span class="sw" style="background:${esc(e.cor)}"></span>
+    <span class="nm">${esc(nomeBonito(i))}<small>${a ? 'a abrir…' : n != null ? n + ' elementos' : ''}${i.editavel ? ' · editável' : ''}${String(i.id).startsWith('tmp:') ? ' · por enviar' : ''}</small></span>
+    <button data-a="zoom" aria-label="Ver no mapa"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></button>
+    ${i.editavel ? '<button data-a="ed" aria-label="Editar esta camada">✎</button>' : ''}
+    <button data-a="cfg" aria-label="Opções">⋯</button>
+    <button data-a="tirar" aria-label="Tirar do mapa">✕</button></div>`;
+}
+function listaCamadas() {
+  const ids = noMapa.filter(id => catalogo.some(i => i.id === id));
+  $('lista').innerHTML = ids.length ? ids.slice().reverse().map(id => itemMapa(catalogo.find(i => i.id === id))).join('') : '<p class="msg">Nenhuma camada no mapa.</p>';
+  const f = filtro.trim().toLowerCase();
+  const grupos = {};
+  catalogo.forEach(i => { if (f && !(nomeBonito(i) + ' ' + i.grupo).toLowerCase().includes(f)) return; (grupos[i.grupo] = grupos[i.grupo] || []).push(i); });
+  const nomes = Object.keys(grupos).sort((a, b) => (ORDEM_GRUPOS.indexOf(a) + 99) % 99 - (ORDEM_GRUPOS.indexOf(b) + 99) % 99 || a.localeCompare(b));
+  $('biblio').innerHTML = nomes.map(g => `<details data-g="${esc(g)}" ${abertos.has(g) || f ? 'open' : ''}><summary>${esc(g)} <small>${grupos[g].length}</small></summary>` +
+    grupos[g].sort((a, b) => ordemNome(a).localeCompare(ordemNome(b))).map(i => {
+      const on = noMapa.includes(i.id);
+      return `<button class="bi${on ? ' on' : ''}" data-id="${esc(i.id)}" ${i.grande ? 'disabled' : ''}><span>${esc(nomeBonito(i))}</span><small>${i.grande ? 'grande demais' : on ? 'no mapa ✓' : '＋'}</small></button>`;
+    }).join('') + '</details>').join('') || '<p class="msg">Nada encontrado.</p>';
+}
+$('biblio').addEventListener('toggle', e => { const d = e.target; if (d.tagName !== 'DETAILS' || filtro) return; d.open ? abertos.add(d.dataset.g) : abertos.delete(d.dataset.g); ls.set('gp_grupos', [...abertos]); }, true);
+$('biblio').addEventListener('click', e => {
+  const b = e.target.closest('.bi'); if (!b || b.disabled) return;
+  noMapa.includes(b.dataset.id) ? tirarDoMapa(b.dataset.id) : porNoMapa(b.dataset.id);
+});
+$('procura').addEventListener('input', e => { filtro = e.target.value; listaCamadas(); });
+$('lista').addEventListener('click', e => {
+  const row = e.target.closest('.cam'), b = e.target.closest('button'); if (!row || !b) return;
+  const id = row.dataset.id, c = carregadas[id];
+  if (b.dataset.a === 'tirar') tirarDoMapa(id);
+  if (b.dataset.a === 'zoom' && c && c.fc.features.length) { fecharPainel(); map.fitBounds(c.grupo.getBounds(), Object.assign({maxZoom: 18}, MARGEM)); }
+  if (b.dataset.a === 'cfg' && c) configCamada(c);
+  if (b.dataset.a === 'ed') { fecharPainel(); porAtiva(id); }
+});
+
+/* ---------- Fila de envio (funciona sem rede) ---------- */
+function guardarFila() { ls.set('gp_fila', fila); estadoSync(); }
+function enfileirar(c, op) {
+  const ids = (op.up || []).map(f => f.properties._id).concat(op.del || []);
+  fila.forEach(x => { if (x.env) return; x.up = x.up.filter(f => !ids.includes(f.properties._id)); x.del = x.del.filter(i => !ids.includes(i)); });
+  let it = fila.find(x => x.id === c.id && !x.env);
+  if (!it) { it = {id: c.id, up: [], del: [], meta: null}; fila.push(it); }
+  if (op.meta) it.meta = Object.assign({}, c.meta);
+  (op.up || []).forEach(f => { it.up = it.up.filter(x => x.properties._id !== f.properties._id); it.up.push(JSON.parse(JSON.stringify(f))); });
+  (op.del || []).forEach(id => { it.up = it.up.filter(x => x.properties._id !== id); if (!it.del.includes(id)) it.del.push(id); });
+  guardarFila(); guardarCache(c.id, JSON.stringify(Object.assign({}, c.fc, {app: c.meta}))); enviar();
+}
+let aEnviar = false, ultimoErro = '';
+async function enviar() {
+  if (aEnviar || !fila.length) { estadoSync(); return; }
+  aEnviar = true; estadoSync();
+  try {
+    while (fila.length) {
+      const it = fila[0]; it.env = true;
+      const novo = String(it.id).startsWith('tmp:');
+      const c = carregadas[it.id];
+      const r = await api('guardar', {id: novo ? null : it.id, meta: it.meta || (novo && c ? c.meta : null), up: it.up, del: it.del});
+      if (novo) mudarId(it.id, r.id);
+      fila.splice(fila.indexOf(it), 1);
+      fila = fila.filter(x => x.env || x.up.length || x.del.length || x.meta);
+      guardarFila(); ultimoErro = '';
+    }
+    listaCamadas();
+  } catch (e) { ultimoErro = String(e.message || e); fila.forEach(x => x.env = false); guardarFila(); }
+  aEnviar = false; estadoSync();
+}
+function mudarId(velho, novo) {
+  const c = carregadas[velho]; if (c) { delete carregadas[velho]; c.id = novo; c.info.id = novo; carregadas[novo] = c; }
+  fila.forEach(x => { if (x.id === velho) x.id = novo; });
+  noMapa = noMapa.map(x => x === velho ? novo : x); ls.set('gp_mapa', noMapa);
+  Object.keys(ultimaCam).forEach(k => { if (ultimaCam[k] === velho) ultimaCam[k] = novo; }); ls.set('gp_ultima', ultimaCam);
+  const t = lerCache(velho); if (t) { guardarCache(novo, t); try { localStorage.removeItem('gp_c_' + velho); } catch (e) {} }
+  const tmp = ls.get('gp_tmp', []); ls.set('gp_tmp', tmp.filter(i => i.id !== velho));
+  if (ls.get('gp_ativa', null) === velho) ls.set('gp_ativa', novo);
+}
+function estadoSync() {
+  const n = fila.reduce((s, x) => s + x.up.length + x.del.length + (x.meta ? 1 : 0), 0);
+  const el = $('sync');
+  el.className = n ? (ultimoErro ? 'err' : 'pend') : '';
+  el.textContent = n ? (aEnviar ? `A enviar ${n}…` : `${n} por enviar`) : 'Guardado';
+}
+window.addEventListener('online', enviar);
+setInterval(enviar, 30000);
+$('sync').onclick = () => { if (ultimoErro) aviso('Por enviar', `Há alterações guardadas neste telemóvel que ainda não chegaram à Drive. Vou tentar de novo sozinho.<br><br><small>${esc(ultimoErro)}</small>`); enviar(); };
+
+function aplicarFilaLocal(c) { // mostra o que ainda não foi enviado
+  fila.filter(it => it.id === c.id).forEach(it => {
+    if (it.meta) c.meta = Object.assign({}, c.meta, it.meta);
+    it.up.forEach(f => { const i = c.fc.features.findIndex(x => x.properties._id === f.properties._id); i >= 0 ? c.fc.features[i] = f : c.fc.features.push(f); });
+    c.fc.features = c.fc.features.filter(f => !it.del.includes(f.properties._id));
+  });
+}
+
+async function carregar() {
+  $('loading').style.display = 'flex'; $('loadTxt').textContent = 'A abrir o mapa…';
+  try { catalogo = await api('listar'); ls.set('gp_cat', catalogo); }
+  catch (e) {
+    catalogo = ls.get('gp_cat', []);
+    if (/chave/i.test(e.message || '')) { $('loading').style.display = 'none'; return; }
+    if (!catalogo.length) aviso('Sem ligação', 'Não consegui carregar a lista de camadas: ' + esc(e.message || e));
+    else if (navigator.onLine) aviso('Sem ligação', 'Não consegui falar com a Drive. Mostro o que está guardado neste telemóvel.');
+  }
+  // camadas novas criadas sem rede e ainda não enviadas
+  ls.get('gp_tmp', []).forEach(i => { if (!catalogo.some(x => x.id === i.id)) catalogo.push(i); });
+  Object.values(carregadas).forEach(c => c.grupo && map.removeLayer(c.grupo));
+  Object.keys(carregadas).forEach(k => delete carregadas[k]);
+  if (!noMapa) { const lim = catalogo.find(i => i.papel === 'limite'); if (catalogo.length) { noMapa = lim ? [lim.id] : []; ls.set('gp_mapa', noMapa); } else noMapa = []; }
+  noMapa = noMapa.filter(id => catalogo.some(i => i.id === id));
+  listaCamadas();
+  $('loading').style.display = 'none';
+  await Promise.all(noMapa.map(id => porNoMapa(id)));
+  enviar();
+}
+
+function centrar() {
+  const lim = Object.values(carregadas).find(c => c.info.papel === 'limite' && c.grupo);
+  if (lim) { map.invalidateSize(); map.fitBounds(lim.grupo.getBounds(), MARGEM); }
+  else if (CENTRO) map.setView(CENTRO, 13);
+}
+
+/* ---------- Diálogos ---------- */
+const dlg = $('dlg'), form = $('dlgForm');
+function abrirDlg(html, onSubmit, onCancel) {
+  if (dlg.open) dlg.close();
+  form.innerHTML = html;
+  form.onsubmit = e => { e.preventDefault(); const v = e.submitter ? e.submitter.value : 'ok'; if (v === 'cancel') { dlg.close(); onCancel && onCancel(); return; } if (onSubmit(v, new FormData(form)) !== false) dlg.close(); };
+  dlg.showModal();
+}
+const campo = (n, lab, v) => `<label for="f_${n}">${lab}</label><input id="f_${n}" name="${n}" type="text" value="${esc(v || '')}" autocomplete="off">`;
+function aviso(tit, txt) { abrirDlg(`<h2>${esc(tit)}</h2><p>${txt}</p><div class="dlgb"><button value="ok" class="pri">OK</button></div>`, () => {}); }
+function confirmar(txt, botao, fn) { abrirDlg(`<h2>${esc(txt)}</h2><div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="dan">${esc(botao)}</button></div>`, () => fn()); }
+
+let ultimaCam = ls.get('gp_ultima', {});
+const minhas = tipo => catalogo.filter(i => i.editavel && ((carregadas[i.id] && carregadas[i.id].meta.tipo) || (i.meta && i.meta.tipo)) === tipo);
+function guardarNovo(geom, extra) {
+  const tipo = tipoDe(geom);
+  const at = camAtiva();
+  if (at && at.meta.tipo === tipo) {
+    const med = medidas(geom);
+    abrirDlg(`<h2>Gravar em ${esc(at.meta.nome)}${med ? ' · ' + med : ''}</h2>${campo('nome', 'Nome (opcional)', '')}
+      <label for="f_nota">Nota</label><textarea id="f_nota" name="nota"></textarea>
+      <div class="dlgb"><button value="cancel">Descartar</button><button value="ok" class="pri">Gravar</button></div>`,
+      (v, fd) => {
+        const props = Object.assign({_id: uid(), nome: String(fd.get('nome') || '').trim(), nota: String(fd.get('nota') || '').trim(), criado: agora()}, extra || {});
+        juntarA(at.id, {type: 'Feature', properties: props, geometry: geom});
+      },
+      () => setTimeout(() => abrirDlg(`<h2>Deitar fora o que gravou?</h2><div class="dlgb"><button value="voltar" class="pri">Voltar</button><button value="ok" class="dan">Deitar fora</button></div>`,
+        v => { if (v === 'voltar') setTimeout(() => guardarNovo(geom, extra), 50); }), 50));
+    return;
+  }
+  const opc = minhas(tipo);
+  const pre = opc.find(i => i.id === ultimaCam[tipo]) || opc[0] || null;
+  const med = medidas(geom);
+  abrirDlg(`<h2>Gravar ${tipo === 'ponto' ? 'ponto' : tipo === 'linha' ? 'linha' : 'polígono'}${med ? ' · ' + med : ''}</h2>
+    <label for="f_cam">Camada</label>
+    <select id="f_cam" name="cam">${opc.map(i => `<option value="${esc(i.id)}" ${pre && i.id === pre.id ? 'selected' : ''}>${esc(nomeBonito(i))}</option>`).join('')}<option value="__nova" ${pre ? '' : 'selected'}>＋ Nova camada…</option></select>
+    <div id="novaBox" style="display:${pre ? 'none' : 'block'}">${campo('novaNome', 'Nome da camada nova', '')}<label for="f_novaCor">Cor</label><input id="f_novaCor" name="novaCor" type="color" value="#ffb000"></div>
+    ${campo('nome', 'Nome', '')}
+    <label for="f_nota">Nota</label><textarea id="f_nota" name="nota"></textarea>
+    <div class="dlgb"><button value="cancel">Descartar</button><button value="ok" class="pri">Gravar</button></div>`,
+    (v, fd) => {
+      let alvo;
+      if (fd.get('cam') === '__nova') {
+        const nome = String(fd.get('novaNome') || '').trim();
+        if (!nome) { $('f_novaNome').focus(); return false; }
+        alvo = novaCamada(nome, tipo, fd.get('novaCor')).id;
+      } else alvo = fd.get('cam');
+      const props = Object.assign({_id: uid(), nome: String(fd.get('nome') || '').trim(), nota: String(fd.get('nota') || '').trim(), criado: agora()}, extra || {});
+      const f = {type:'Feature', properties: props, geometry: geom};
+      ultimaCam[tipo] = alvo; ls.set('gp_ultima', ultimaCam);
+      juntarA(alvo, f);
+    },
+    () => setTimeout(() => abrirDlg(`<h2>Deitar fora o que gravou?</h2><div class="dlgb"><button value="voltar" class="pri">Voltar</button><button value="ok" class="dan">Deitar fora</button></div>`,
+      v => { if (v === 'voltar') setTimeout(() => guardarNovo(geom, extra), 50); }), 50));
+  $('f_cam').onchange = e => { $('novaBox').style.display = e.target.value === '__nova' ? 'block' : 'none'; };
+}
+async function juntarA(id, f) {
+  let c = carregadas[id];
+  if (!c) {
+    // pôr a camada no mapa primeiro; se não abrir (sem rede), guarda na mesma e envia depois
+    await porNoMapa(id);
+    c = carregadas[id];
+    if (!c) { const info = catalogo.find(i => i.id === id); c = {id, info, meta: Object.assign({nome: info.nome}, info.meta || {}), fc: {type: 'FeatureCollection', features: []}, visivel: true}; carregadas[id] = c; if (!noMapa.includes(id)) { noMapa.push(id); ls.set('gp_mapa', noMapa); } }
+  }
+  c.fc.features.push(f); c.visivel = true; desenhar(c); listaCamadas();
+  enfileirar(c, {up: [f]});
+}
+function novaCamada(nome, tipo, cor) {
+  const id = 'tmp:' + uid();
+  const meta = {nome, tipo, cor: cor || '#ffb000'};
+  const info = {id, nome, grupo: 'As minhas camadas', editavel: true, meta};
+  catalogo.push(info);
+  const tmp = ls.get('gp_tmp', []); tmp.push(info); ls.set('gp_tmp', tmp);
+  const c = {id, info, meta, fc: {type:'FeatureCollection', features: []}, visivel: true};
+  carregadas[id] = c; noMapa.push(id); ls.set('gp_mapa', noMapa);
+  desenhar(c); listaCamadas();
+  enfileirar(c, {meta: true});
+  return c;
+}
+function editarDados(c, f) {
+  const p = f.properties;
+  abrirDlg(`<h2>Editar</h2>${campo('nome', 'Nome', p.nome)}<label for="f_nota">Nota</label><textarea id="f_nota" name="nota">${esc(p.nota || '')}</textarea>
+    <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Gravar</button></div>`,
+    (v, fd) => { p.nome = String(fd.get('nome') || '').trim(); p.nota = String(fd.get('nota') || '').trim(); p.editado = agora(); desenhar(c); enfileirar(c, {up: [f]}); });
+}
+function apagarFt(c, f) {
+  c.fc.features = c.fc.features.filter(x => x !== f); desenhar(c); listaCamadas();
+  enfileirar(c, {del: [f.properties._id]});
+}
+function configCamada(c) {
+  const ed = c.info.editavel, e = estiloDe(c);
+  const corHex = /^#[0-9a-f]{6}$/i.test(e.cor) ? e.cor : '#ffb000';
+  abrirDlg(`<h2>${esc(nomeBonito(c.info))}</h2>${ed ? campo('nome', 'Nome', c.meta.nome) : `<p class="msg">${esc(c.info.grupo)} · só de leitura</p>`}
+    <label for="f_cor">Cor</label><input id="f_cor" name="cor" type="color" value="${esc(corHex)}">
+    <p class="msg">${c.fc.features.length} elementos</p>
+    ${ed ? '<div class="dlgb"><button value="ed" class="pri">Acrescentar ou editar elementos</button></div><div class="dlgb"><button value="del" class="dan">Apagar camada</button></div>' : ''}
+    <div class="dlgb"><button value="cancel">Fechar</button><button value="ok" class="pri">Gravar</button></div>`,
+    (v, fd) => {
+      if (v === 'ed') { fecharPainel(); porAtiva(c.id); return; }
+      if (v === 'del') { setTimeout(() => confirmar(`Apagar a camada "${c.meta.nome}" com ${c.fc.features.length} elementos? Vai para o lixo da Drive.`, 'Apagar camada', () => apagarCamada(c)), 50); return; }
+      if (ed) {
+        c.meta.nome = String(fd.get('nome') || '').trim() || c.meta.nome; c.meta.cor = fd.get('cor'); c.info.meta = c.meta;
+        enfileirar(c, {meta: true});
+      } else { cores[c.id] = fd.get('cor'); ls.set('gp_cores', cores); }
+      desenhar(c); listaCamadas();
+    });
+}
+async function apagarCamada(c) {
+  if (!String(c.id).startsWith('tmp:')) {
+    try { await api('apagarCamada', {id: c.id}); } catch (e) { aviso('Não apaguei', 'Preciso de rede para apagar uma camada. ' + esc(e.message || e)); return; }
+  }
+  fila = fila.filter(x => x.id !== c.id); guardarFila();
+  if (ls.get('gp_ativa', null) === c.id) { ls.set('gp_ativa', null); barra(); }
+  ls.set('gp_tmp', ls.get('gp_tmp', []).filter(i => i.id !== c.id));
+  if (c.grupo) map.removeLayer(c.grupo);
+  delete carregadas[c.id]; catalogo = catalogo.filter(i => i.id !== c.id);
+  noMapa = noMapa.filter(x => x !== c.id); ls.set('gp_mapa', noMapa);
+  listaCamadas();
+}
+
+/* ---------- Mudar forma (desenho) ---------- */
+let emEdicao = null;
+function editarForma(c, f, l) {
+  if (!c.visivel) { c.visivel = true; c.grupo.addTo(map); }
+  emEdicao = {c, f, l, antes: JSON.stringify(f.geometry)};
+  if (l.pm) l.pm.enable({allowSelfIntersection: true, draggable: tipoDe(f.geometry) === 'ponto'});
+  if (tipoDe(f.geometry) === 'ponto') { l.dragging && l.dragging.enable(); $('editTxt').textContent = 'Arraste o ponto para o sítio certo.'; }
+  else $('editTxt').textContent = 'Arraste os vértices. Toque no meio de um lado para acrescentar um vértice; toque num vértice com o dedo parado para o tirar.';
+  $('editbar').style.display = 'block';
+}
+function fimEdicao(gravar) {
+  if (!emEdicao) return;
+  const {c, f, l} = emEdicao;
+  if (gravar) { f.geometry = l.toGeoJSON().geometry; f.properties.editado = agora(); enfileirar(c, {up: [f]}); }
+  else f.geometry = JSON.parse(emEdicao.antes);
+  l.pm && l.pm.disable(); l.dragging && l.dragging.disable();
+  emEdicao = null; $('editbar').style.display = 'none'; desenhar(c);
+}
+$('bEditOk').onclick = () => fimEdicao(true);
+$('bEditNo').onclick = () => fimEdicao(false);
+
+/* ---------- Desenhar à mão ---------- */
+function menuDesenhar() {
+  abrirDlg(`<h2>Desenhar no mapa</h2><p class="msg">Toque no mapa para pôr cada vértice. Toque no primeiro vértice (polígono) ou no último (linha) para terminar.</p>
+    <div class="dlgb"><button value="Marker">Ponto</button><button value="Line">Linha</button><button value="Polygon">Polígono</button></div>
+    <div class="dlgb"><button value="cancel">Cancelar</button></div>`,
+    v => { $('bDesenhar').classList.add('on'); map.pm.enableDraw(v, {continueDrawing: false}); });
+}
+map.on('pm:create', e => {
+  const geom = e.layer.toGeoJSON().geometry; map.removeLayer(e.layer); $('bDesenhar').classList.remove('on'); $('bTocar').classList.remove('on');
+  guardarNovo(geom, {metodo: 'desenho'});
+});
+map.on('pm:drawend', () => { $('bDesenhar').classList.remove('on'); $('bTocar').classList.remove('on'); });
+
+/* ---------- GPS ---------- */
+let gpsId = null, pos = null, seguir = false, meMk = null, meCirc = null, wake = null;
+function ligarGps(cb) {
+  if (!navigator.geolocation) { aviso('Sem GPS', 'Este navegador não dá a localização.'); return; }
+  if (gpsId !== null) { cb && cb(); return; }
+  let primeiro = true;
+  gpsId = navigator.geolocation.watchPosition(p => {
+    pos = {lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, t: p.timestamp};
+    const ll = [pos.lat, pos.lng];
+    if (!meMk) { meMk = L.marker(ll, {icon: L.divIcon({className:'', html:'<div class="me"></div>', iconSize:[18,18], iconAnchor:[9,9]}), interactive:false, zIndexOffset:1000}).addTo(map); meCirc = L.circle(ll, {radius: pos.acc, color:'#1e88ff', weight:1, fillOpacity:.12, interactive:false}).addTo(map); }
+    else { meMk.setLatLng(ll); meCirc.setLatLng(ll).setRadius(pos.acc); }
+    $('gpsinfo').style.display = 'block'; $('gpsinfo').textContent = `GPS ±${Math.round(pos.acc)} m`;
+    if (seguir || primeiro) map.setView(ll, primeiro ? Math.max(map.getZoom(), 17) : map.getZoom(), {animate: !primeiro});
+    if (primeiro) { primeiro = false; cb && cb(); }
+    novaPosicao();
+  }, err => {
+    if (err.code === 1) { aviso('GPS', 'A localização está bloqueada. Autorize a localização para este site nas definições do navegador e volte a abrir a app.'); pararGps(); return; }
+    $('gpsinfo').style.display = 'block'; $('gpsinfo').textContent = 'GPS sem sinal…';
+  }, {enableHighAccuracy: true, maximumAge: 0});
+  $('bGps').classList.add('on'); seguir = true;
+}
+function pararGps() {
+  if (gpsId !== null) navigator.geolocation.clearWatch(gpsId);
+  gpsId = null; seguir = false; $('bGps').classList.remove('on'); $('gpsinfo').style.display = 'none';
+  if (meMk) { map.removeLayer(meMk); map.removeLayer(meCirc); meMk = meCirc = null; }
+}
+map.on('dragstart', () => { if (seguir) { seguir = false; $('bGps').classList.remove('on'); $('bGps').classList.add('meio'); } });
+$('bGps').onclick = () => {
+  if (gpsId === null) return ligarGps();
+  if (!seguir) { seguir = true; $('bGps').classList.add('on'); if (pos) map.panTo([pos.lat, pos.lng]); return; }
+  if (!rec) pararGps();
+};
+async function manterEcra() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && rec) manterEcra(); });
+
+/* ---------- Ponto pelo GPS ---------- */
+$('bPonto').onclick = () => {
+  if (rec) return;
+  ligarGps(() => {
+    let melhor = null, fim = Date.now() + 8000;
+    abrirDlg(`<h2>A obter posição…</h2><p id="pAcc" class="msg">À espera do GPS</p><div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri" id="pJa">Usar já</button></div>`,
+      () => { clearInterval(tm); usar(); }, () => clearInterval(tm));
+    const tm = setInterval(() => {
+      if (pos && (!melhor || pos.acc <= melhor.acc)) melhor = Object.assign({}, pos);
+      if (melhor) $('pAcc').textContent = `Melhor precisão até agora: ±${Math.round(melhor.acc)} m`;
+      if (melhor && (melhor.acc <= 5 || Date.now() > fim)) { clearInterval(tm); dlg.close(); usar(); }
+    }, 500);
+    function usar() { const p = melhor || pos; if (!p) return; setTimeout(() => guardarNovo({type:'Point', coordinates:[+p.lng.toFixed(7), +p.lat.toFixed(7)]}, {metodo:'gps', precisao: Math.round(p.acc) + ' m'}), 60); }
+  });
+};
+
+/* ---------- Gravar linha / polígono a andar ---------- */
+let rec = ls.get('gp_rec', null), recLinha = null;
+function iniciarRec(tipo, noMapa) {
+  if (rec) return;
+  rec = {tipo, pts: [], modo: noMapa ? 'mapa' : 'auto', pausa: false, inicio: agora()};
+  ls.set('gp_rec', rec);
+  if (!noMapa) ligarGps();
+  abrirPainelRec();
+}
+function abrirPainelRec() {
+  $('rec').style.display = 'block';
+  const nm = rec.modo === 'mapa';
+  $('recTit').textContent = nm ? (rec.tipo === 'linha' ? 'Linha: toque no mapa em cada vértice' : 'Polígono: toque no mapa em cada canto') : (rec.tipo === 'linha' ? 'A gravar linha' : 'A gravar polígono');
+  $('sDistL').textContent = rec.tipo === 'linha' ? 'comprimento' : 'área';
+  $('recModo').style.display = nm ? 'none' : '';
+  $('sAcc').parentElement.style.visibility = nm ? 'hidden' : '';
+  $('rec').classList.toggle('mapa', nm); document.body.classList.toggle('tocar', nm);
+  (nm ? $('bDesenhar') : $('bAndar')).classList.add('on');
+  modoRec(rec.modo); pausaRec(rec.pausa); desenharRec(); manterEcra();
+}
+function modoRec(m) {
+  if (rec.modo === 'mapa') { $('bMarcar').style.display = 'none'; $('bPausa').style.display = 'none'; return; }
+  rec.modo = m; ls.set('gp_rec', rec);
+  document.querySelectorAll('#recModo button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  $('bMarcar').style.display = m === 'manual' ? '' : 'none';
+  $('bPausa').style.display = m === 'auto' ? '' : 'none';
+}
+function pausaRec(p) { rec.pausa = p; ls.set('gp_rec', rec); $('bPausa').textContent = p ? 'Continuar' : 'Pausar'; $('rec').classList.toggle('pausa', p && rec.modo === 'auto'); }
+$('recModo').onclick = e => { const b = e.target.closest('button'); if (b) modoRec(b.dataset.m); };
+$('bPausa').onclick = () => pausaRec(!rec.pausa);
+$('bDesfazer').onclick = () => { rec.pts.pop(); ls.set('gp_rec', rec); desenharRec(); };
+$('bMarcar').onclick = () => {
+  if (!pos) { aviso('GPS', 'Ainda não há posição do GPS.'); return; }
+  if (pos.acc > MAX_ACC) { confirmar(`O GPS está com ±${Math.round(pos.acc)} m. Marcar mesmo assim?`, 'Marcar', () => juntar(pos)); return; }
+  juntar(pos);
+};
+function juntar(p) { rec.pts.push([+p.lat.toFixed(7), +p.lng.toFixed(7), Math.round(p.acc)]); ls.set('gp_rec', rec); desenharRec(); }
+function novaPosicao() {
+  if (!rec) return;
+  $('sAcc').textContent = '±' + Math.round(pos.acc) + ' m';
+  if (rec.modo !== 'auto' || rec.pausa || pos.acc > MAX_ACC) return;
+  const u = rec.pts[rec.pts.length - 1];
+  if (!u || distM(u, [pos.lat, pos.lng]) >= Math.max(MIN_DIST, pos.acc / 3)) juntar(pos);
+}
+function desenharRec() {
+  const ll = rec.pts.map(p => [p[0], p[1]]);
+  if (recLinha) map.removeLayer(recLinha);
+  recLinha = rec.tipo === 'linha' ? L.polyline(ll, {color:'#ff3b30', weight:4, dashArray:'2 6', interactive:false}) : L.polygon(ll, {color:'#ff3b30', weight:3, dashArray:'2 6', fillOpacity:.15, interactive:false});
+  recLinha.addTo(map);
+  $('sPts').textContent = ll.length;
+  $('sDist').textContent = rec.tipo === 'linha' ? fmtM(compr(ll)) : fmtHa(areaM2(ll));
+}
+function fecharRec() {
+  if (recLinha) map.removeLayer(recLinha); recLinha = null;
+  rec = null; ls.set('gp_rec', null);
+  $('rec').style.display = 'none'; $('bAndar').classList.remove('on'); $('bDesenhar').classList.remove('on'); document.body.classList.remove('tocar');
+  if (wake) { wake.release().catch(() => {}); wake = null; }
+}
+$('bFim').onclick = () => {
+  const ll = rec.pts.map(p => [p[1], p[0]]);
+  const min = rec.tipo === 'linha' ? 2 : 3;
+  if (ll.length < min) { aviso('Poucos pontos', `Uma ${rec.tipo === 'linha' ? 'linha precisa de 2' : 'polígono precisa de 3'} pontos ou mais.`); return; }
+  const prec = Math.round(rec.pts.reduce((s, p) => s + p[2], 0) / rec.pts.length) + ' m';
+  const geom = rec.tipo === 'linha' ? {type:'LineString', coordinates: ll} : {type:'Polygon', coordinates: [ll.concat([ll[0]])]};
+  const extra = rec.modo === 'mapa' ? {metodo: 'desenho'} : {metodo: 'gps', precisao: prec, inicio: rec.inicio};
+  fecharRec();
+  guardarNovo(geom, extra);
+};
+$('bCancRec').onclick = () => confirmar('Cancelar e deitar fora este percurso?', 'Deitar fora', fecharRec);
+/* tocar no mapa: pontos e vértices sem GPS */
+let tocarPonto = false;
+function fimTocar() { tocarPonto = false; $('dica').style.display = 'none'; $('bTocar').classList.remove('on'); document.body.classList.remove('tocar'); }
+$('bDicaNo').onclick = fimTocar;
+map.on('click', e => {
+  if (emEdicao) return;
+  if (tocarPonto) {
+    fimTocar();
+    guardarNovo({type: 'Point', coordinates: [+e.latlng.lng.toFixed(7), +e.latlng.lat.toFixed(7)]}, {metodo: 'desenho'});
+    return;
+  }
+  if (rec && rec.modo === 'mapa') {
+    rec.pts.push([+e.latlng.lat.toFixed(7), +e.latlng.lng.toFixed(7), 0]); ls.set('gp_rec', rec); desenharRec();
+  }
+});
+$('bDesenhar').onclick = () => { const a = camAtiva(); if (a && !rec) iniciarRec(a.meta.tipo, true); };
+$('bTocar').onclick = () => { if (rec) return; tocarPonto = true; $('dica').style.display = 'flex'; $('bTocar').classList.add('on'); document.body.classList.add('tocar'); };
+$('bAndar').onclick = () => { const a = camAtiva(); if (a && !rec) iniciarRec(a.meta.tipo); };
+
+/* ---------- Camada em edição ---------- */
+const TIPO_NOME = {ponto: 'pontos', linha: 'linhas', poligono: 'polígonos'};
+const camAtiva = () => { const id = ls.get('gp_ativa', null); return id ? carregadas[id] || null : null; };
+async function porAtiva(id) {
+  ls.set('gp_ativa', id);
+  if (id && !carregadas[id]) await porNoMapa(id);
+  if (id && !carregadas[id]) { ls.set('gp_ativa', null); id = null; }
+  barra();
+}
+function barra() {
+  const a = camAtiva(), t = $('tools');
+  t.className = 'bar' + (a ? ' ed ' + a.meta.tipo : '');
+  document.body.classList.toggle('editar', !!a);
+  if (a) { $('edNome').textContent = `A editar: ${a.meta.nome} (${TIPO_NOME[a.meta.tipo] || ''})`; $('edCor').style.background = a.meta.cor || '#ffb000'; }
+}
+$('bEdFim').onclick = () => { if (rec) { aviso('A gravar', 'Termine ou cancele primeiro o percurso que está a gravar.'); return; } map.pm.disableDraw(); porAtiva(null); };
+
+/* ---------- Painel ---------- */
+function abrirPainel(v) { $('painel').classList.add('open'); listaCamadas(); verAba(v || 'vMapa'); }
+function verAba(v) {
+  document.querySelectorAll('.vista').forEach(x => x.classList.toggle('on', x.id === v));
+  document.querySelectorAll('#abas button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('painel').scrollTop = 0;
+}
+$('abas').onclick = e => { const b = e.target.closest('button'); if (b) verAba(b.dataset.v); };
+$('bIrBiblio').onclick = () => verAba('vBiblio');
+function fecharPainel() { $('painel').classList.remove('open'); }
+$('bCamadas').onclick = () => abrirPainel('vMapa'); $('bFechaPainel').onclick = fecharPainel;
+$('bAdd').onclick = () => abrirPainel('vBiblio'); $('bAddEd').onclick = () => abrirPainel('vMapa');
+$('fundo').onclick = e => { const b = e.target.closest('button'); if (b) porFundo(b.dataset.f); };
+$('bNova').onclick = () => {
+  abrirDlg(`<h2>Nova camada</h2>${campo('nome', 'Nome da camada', '')}
+  <label>Tipo</label>
+  <div class="seg" id="tipoSeg"><button type="button" data-t="ponto" class="on">Pontos</button><button type="button" data-t="linha">Linhas</button><button type="button" data-t="poligono">Polígonos</button></div>
+  <input type="hidden" name="tipo" id="f_tipo" value="ponto">
+  <label for="f_cor">Cor</label><input id="f_cor" name="cor" type="color" value="#ffb000">
+  <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Criar e começar</button></div>`,
+  (v, fd) => { const n = String(fd.get('nome') || '').trim(); if (!n) { $('f_nome').focus(); return false; } const c = novaCamada(n, fd.get('tipo'), fd.get('cor')); porAtiva(c.id); });
+  $('tipoSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('f_tipo').value = b.dataset.t; $('tipoSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+};
+$('bRecarregar').onclick = () => { fecharPainel(); carregar(); };
+$('bSat').onclick = () => { fecharPainel(); descarregarSat(); };
+estadoSat();
+$('bCentro').onclick = centrar;
+
+/* ---------- Arranque ---------- */
+async function arrancar() {
+  if (!ls.get('gp_chave', '')) { $('loading').style.display = 'none'; pedirChave(false); return; }
+  try { const cfg = await api('config'); ls.set('gp_config', cfg); CENTRO = cfg.centro; SAT_CAIXA = cfg.caixa; }
+  catch (e) { if (/chave/i.test(e.message || '')) return; }
+  await carregar();
+  centrar();
+  const at = ls.get('gp_ativa', null); if (at) await porAtiva(at); else barra();
+  if (rec) { abrirPainelRec(); if (rec.modo !== 'mapa') ligarGps(); aviso('Percurso retomado', `Havia um percurso a meio com ${rec.pts.length} pontos. Continua a gravar a partir daqui.`); }
+}
+arrancar();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+<style>
+.cw{position:relative;display:inline-flex;align-items:center;max-width:100%;width:100%}
+.cw>input{padding-right:30px!important;width:100%}
+.cw>.cx{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:transparent;color:inherit;opacity:.55;font:18px/1 system-ui,sans-serif;cursor:pointer;display:none;align-items:center;justify-content:center;padding:0}
+.cw>.cx:hover,.cw>.cx:focus-visible{opacity:1;background:rgba(127,127,127,.18)}
+.cw.has>.cx{display:inline-flex}
+input[type=search]::-webkit-search-cancel-button{display:none}
+</style>
+<script>
+(function(){
+ var SEL='input[type=text],input[type=number],input[type=search],input:not([type])';
+ function sync(w,i){w.classList.toggle('has',i.value!=='')}
+ function enhance(root){(root.querySelectorAll?root:document).querySelectorAll(SEL).forEach(function(i){
+  if(i.dataset.cx||i.readOnly||i.disabled||i.dataset.noclear!=null)return;i.dataset.cx='1';
+  var w=document.createElement('span');w.className='cw';var st=i.getAttribute('style')||'';var m=st.match(/width\s*:\s*([^;]+)/);if(m){w.style.width=m[1];}
+  i.parentNode.insertBefore(w,i);w.appendChild(i);
+  var b=document.createElement('button');b.type='button';b.className='cx';b.setAttribute('aria-label','Apagar o campo');b.textContent='×';w.appendChild(b);
+  b.addEventListener('mousedown',function(e){e.preventDefault()});
+  b.addEventListener('click',function(){i.value='';sync(w,i);i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.focus()});
+  i.addEventListener('input',function(){sync(w,i)});sync(w,i);});}
+ enhance(document);
+ new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){if(n.nodeType===1)enhance(n.parentNode||n)})})}).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
+</body>
+</html>
