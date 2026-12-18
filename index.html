@@ -74,6 +74,14 @@ body.tocar .leaflet-container{cursor:crosshair}
 .campos .cr input,.campos .cr select{width:100%;box-sizing:border-box}
 .campos .cr .op,.campos .cr>.cw:last-child{grid-column:1 / 3}
 .campos .cr button{width:36px;height:36px;border-radius:8px}
+.erro{color:#ff8a80;font-size:13px;margin:4px 0 0;min-height:0}
+body.sem-criar #bNova{display:none!important}
+#conta{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
+#conta p{margin:0 0 8px;font-size:14px}
+.ulin{display:grid;grid-template-columns:1fr 120px;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ulin .ub{grid-column:1 / 3;display:flex;gap:6px}.ulin .ub button{flex:1;min-height:36px;border-radius:8px;font-size:13px}
+.chave{font:700 22px ui-monospace,Menlo,monospace;letter-spacing:1px;background:#111;padding:10px;border-radius:10px;text-align:center;margin:8px 0;user-select:all}
+.reg{font-size:12.5px;border-bottom:1px solid var(--line);padding:6px 0}.reg b{font-weight:600}
 #gpsinfo{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 64px);z-index:1000;background:var(--bar);border-radius:10px;padding:6px 10px;font-size:13px;display:none}
 #rec{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:1001;background:var(--bar);border-radius:16px;padding:12px;display:none;box-shadow:0 6px 24px rgba(0,0,0,.4)}
 #rec .tit{display:flex;align-items:center;gap:8px;font-weight:700}
@@ -230,7 +238,8 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <div class="row"><button id="bSat" class="pri">Guardar satélite para sem rede</button></div>
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
-      <p id="versao">GISPer · versão de 16 dez 2026</p>
+      <div id="conta"></div>
+      <p id="versao">GISPer · versão de 18 dez 2026</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -300,7 +309,7 @@ function api(acao, dados) {
 let aPedirChave = false;
 function pedirChave(errada) {
   if (aPedirChave) return; aPedirChave = true;
-  setTimeout(() => abrirDlg(`<h2>Chave de acesso</h2><p class="msg">${errada ? 'A chave não está certa. ' : ''}Escreva a chave que recebeu por email. Só é preciso uma vez neste telemóvel.</p>
+  setTimeout(() => abrirDlg(`<h2>Chave de acesso</h2><p class="msg">${errada ? 'Esta chave não é válida. As chaves passaram a ser pessoais: use a chave com o seu nome que recebeu por email. ' : 'Escreva a sua chave pessoal (recebida por email). '}Só é preciso uma vez neste telemóvel.</p>
     <label for="f_chave">Chave</label><input id="f_chave" name="chave" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div class="dlgb"><button value="ok" class="pri">Entrar</button></div>`,
     (v, fd) => { const k = String(fd.get('chave') || '').trim(); if (!k) return false; ls.set('gp_chave', k); aPedirChave = false; arrancar(); }), 50);
@@ -510,15 +519,15 @@ function desenhar(c) {
   if (c.visivel) c.grupo.addTo(map);
   legenda();
 }
-const ESCONDER = /^(_id|GlobalID.*|OBJECTID.*|esri.*|Shape__.*|Ficheiro_Origem|ficheiro_origem|Creator|Editor|CreationDate|EditDate|longitude|latitude|Longitude|Latitude|centro_lon|centro_lat)$/;
-const ROT = {nome:'Nome', nota:'Nota', criado:'Criado', editado:'Editado', metodo:'Método', precisao:'Precisão média', inicio:'Início'};
+const ESCONDER = /^(_id|GlobalID.*|OBJECTID.*|esri.*|Shape__.*|Ficheiro_Origem|ficheiro_origem|Creator|Editor|CreationDate|EditDate|longitude|latitude|Longitude|Latitude|centro_lon|centro_lat|criado_por|editado_por|recebido|editado_recebido)$/;
+const ROT = {nome:'Nome', nota:'Nota', criado:'Criado em', editado:'Alterado em', criado_por_nome:'Criado por', editado_por_nome:'Alterado por', metodo:'Método', precisao:'Precisão média', inicio:'Início'};
 function popupHtml(c, f) {
   const p = f.properties || {};
   const tit = p.nome || p.Nome || p.Collarum || (p.Comedouro != null ? 'Comedouro ' + p.Comedouro : '') || p.ID || nomeBonito(c.info);
   const linhas = Object.keys(p).filter(k => !ESCONDER.test(k) && k !== 'nome' && p[k] !== null && p[k] !== '' && p[k] !== false).map(k => `<tr><td>${esc(ROT[k] || k.replace(/_/g, ' '))}</td><td>${esc(p[k])}</td></tr>`).join('');
   const med = medidas(f.geometry);
   return `<h4>${esc(tit)}</h4><table>${med ? `<tr><td>${f.geometry.type.includes('Polygon') ? 'Área' : 'Comprimento'}</td><td><b>${med}</b></td></tr>` : ''}<tr><td>Camada</td><td>${esc(nomeBonito(c.info))}</td></tr>${linhas}</table>` +
-    (c.info.editavel ? `<div class="pb"><button data-a="edit">Editar dados</button><button data-a="forma">Mudar forma</button><button data-a="del" class="dan">Apagar</button></div>` : '');
+    (c.info.editavel && pode.elemento(c, f) ? `<div class="pb"><button data-a="edit">Editar dados</button><button data-a="forma">Mudar forma</button><button data-a="del" class="dan">Apagar</button></div>` : '');
 }
 map.on('popupclose', () => document.body.classList.remove('pop'));
 map.on('popupopen', e => {
@@ -638,11 +647,12 @@ function itemMapa(i) {
     <span class="nm">${esc(nomeBonito(i))}<small>${a ? 'a abrir…' : n != null ? n + ' elementos' : ''}${i.editavel ? ' · editável' : ''}${String(i.id).startsWith('tmp:') ? ' · por enviar' : ''}</small></span>
     <button data-a="tab" aria-label="Tabela de dados"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11"/></svg></button>
     <button data-a="zoom" aria-label="Ver no mapa"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></button>
-    ${i.editavel ? '<button data-a="ed" aria-label="Editar esta camada">✎</button>' : ''}
+    ${i.editavel && pode.acrescentar() ? '<button data-a="ed" aria-label="Editar esta camada">✎</button>' : ''}
     <button data-a="cfg" aria-label="Opções">⋯</button>
     <button data-a="tirar" aria-label="Tirar do mapa">✕</button></div>`;
 }
 function listaCamadas() {
+  atualizarConta();
   const ids = noMapa.filter(id => catalogo.some(i => i.id === id));
   $('lista').innerHTML = ids.length ? ids.slice().reverse().map(id => itemMapa(catalogo.find(i => i.id === id))).join('') : '<p class="msg">Nenhuma camada no mapa.</p>';
   const f = filtro.trim().toLowerCase();
@@ -653,7 +663,7 @@ function listaCamadas() {
     grupos[g].sort((a, b) => ordemNome(a).localeCompare(ordemNome(b))).map(i => {
       const on = noMapa.includes(i.id);
       const bt = `<button class="bi${on ? ' on' : ''}" data-id="${esc(i.id)}" ${i.grande ? 'disabled' : ''}><span>${esc(nomeBonito(i))}</span><small>${i.grande ? 'grande demais' : on ? 'no mapa ✓' : '＋'}</small></button>`;
-      return i.editavel ? `<div class="bwrap">${bt}<button class="bdel" data-del="${esc(i.id)}" aria-label="Apagar a camada ${esc(nomeBonito(i))}"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>` : bt;
+      return i.editavel && pode.camada({info: i, meta: i.meta}) ? `<div class="bwrap">${bt}<button class="bdel" data-del="${esc(i.id)}" aria-label="Apagar a camada ${esc(nomeBonito(i))}"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>` : bt;
     }).join('') + '</details>').join('') || '<p class="msg">Nada encontrado.</p>';
   legenda();
 }
@@ -663,8 +673,7 @@ $('biblio').addEventListener('click', e => {
   if (d) {
     const id = d.dataset.del, i = catalogo.find(x => x.id === id); if (!i) return;
     const c = carregadas[id] || {id, info: i, meta: Object.assign({nome: nomeBonito(i)}, i.meta || {}), fc: null};
-    const n = c.fc ? ` com ${c.fc.features.length} elementos` : '';
-    confirmar(`Apagar a camada "${c.meta.nome || nomeBonito(i)}"${n}? Vai para o lixo da Drive (pode ser recuperada lá durante 30 dias).`, 'Apagar camada', () => apagarCamada(c));
+    confirmarApagarCamada(c, c.fc ? c.fc.features.length : null);
     return;
   }
   const b = e.target.closest('.bi'); if (!b || b.disabled) return;
@@ -702,8 +711,24 @@ async function enviar() {
       const it = fila[0]; it.env = true;
       const novo = String(it.id).startsWith('tmp:');
       const c = carregadas[it.id];
-      const r = await api('guardar', {id: novo ? null : it.id, meta: it.meta || (novo && c ? c.meta : null), up: it.up, del: it.del});
+      let r;
+      try { r = await api('guardar', {id: novo ? null : it.id, meta: it.meta || (novo && c ? c.meta : null), up: it.up, del: it.del}); }
+      catch (e) {
+        if (!/não encontrada/i.test(e.message || '')) throw e;
+        // a camada foi apagada por outra pessoa: o que estava por enviar perde-se
+        fila.splice(fila.indexOf(it), 1); guardarFila();
+        aviso('Camada apagada', `A camada "${esc(c ? c.meta.nome : '')}" foi apagada por outra pessoa. ${it.up.length + it.del.length} alterações deste telemóvel não foram gravadas.`);
+        if (c && c.grupo) map.removeLayer(c.grupo); delete carregadas[it.id]; noMapa = noMapa.filter(x => x !== it.id); ls.set('gp_mapa', noMapa); catalogo = catalogo.filter(i => i.id !== it.id);
+        continue;
+      }
+      if (r.recusado) {
+        fila.splice(fila.indexOf(it), 1); guardarFila();
+        if (novo) { if (c && c.grupo) map.removeLayer(c.grupo); delete carregadas[it.id]; noMapa = noMapa.filter(x => x !== it.id); ls.set('gp_mapa', noMapa); catalogo = catalogo.filter(i => i.id !== it.id); ls.set('gp_tmp', ls.get('gp_tmp', []).filter(i => i.id !== it.id)); }
+        aviso('Não gravado', esc(r.recusado));
+        continue;
+      }
       if (novo) mudarId(it.id, r.id);
+      receber(r);
       fila.splice(fila.indexOf(it), 1);
       fila = fila.filter(x => x.env || x.up.length || x.del.length || x.meta);
       guardarFila(); ultimoErro = '';
@@ -711,6 +736,21 @@ async function enviar() {
     listaCamadas();
   } catch (e) { ultimoErro = String(e.message || e); fila.forEach(x => x.env = false); guardarFila(); }
   aEnviar = false; estadoSync();
+}
+function receber(r) { // aplica o que o servidor devolveu: autor e datas, nome final, recusas
+  const c = carregadas[r.id]; if (!c) return;
+  if (r.meta) { c.meta = Object.assign({}, c.meta, r.meta); c.info.meta = c.meta; c.info.nome = c.meta.nome; }
+  if (r.mod) c.info.mod = r.mod;
+  const pend = new Set(); fila.forEach(x => { if (x.id === r.id && !x.env) { x.up.forEach(f => pend.add(f.properties._id)); x.del.forEach(i => pend.add(i)); } });
+  (r.up || []).forEach(f => { if (pend.has(f.properties._id)) return; const k = c.fc.features.findIndex(x => x.properties._id === f.properties._id); if (k >= 0) c.fc.features[k] = f; });
+  const rec = (r.recusados || []).filter(x => x !== 'meta');
+  if (rec.length) {
+    rec.forEach(id => { const srv = (r.repor || []).find(f => f.properties._id === id), k = c.fc.features.findIndex(x => x.properties._id === id);
+      if (srv) { if (k >= 0) c.fc.features[k] = srv; else c.fc.features.push(srv); } else if (k >= 0) c.fc.features.splice(k, 1); });
+    aviso('Algumas alterações não foram aceites', `${rec.length} alteração(ões) na camada "${esc(c.meta.nome)}" foram recusadas: a sua licença só deixa alterar ou apagar o que foi criado por si.`);
+  }
+  if ((r.recusados || []).includes('meta')) aviso('Camada não alterada', `Só quem criou a camada "${esc(c.meta.nome)}" ou tem Edição total pode mudar o nome, a cor ou os campos.`);
+  desenhar(c);
 }
 function mudarId(velho, novo) {
   const c = carregadas[velho]; if (c) { delete carregadas[velho]; c.id = novo; c.info.id = novo; carregadas[novo] = c; }
@@ -873,10 +913,123 @@ $('tabCorpo').onclick = e => {
   setTimeout(() => alvo.openPopup && alvo.openPopup(), 350);
 };
 
+
+/* ---------- Quem sou e o que posso fazer ---------- */
+let EU = ls.get('gp_eu', null);
+const PERFIS = {ver: 'Visualização', guarda: 'Guarda', simples: 'Edição simples', total: 'Edição total'};
+const metaDe = c => (c && (c.meta || (c.info && c.info.meta))) || {};
+const pode = {
+  criar: () => !!EU && (EU.perfil === 'simples' || EU.perfil === 'total'),
+  acrescentar: () => !!EU && EU.perfil !== 'ver',
+  camada: c => !!EU && (EU.perfil === 'total' || (EU.perfil === 'simples' && metaDe(c).criado_por === EU.id)),
+  elemento: (c, f) => !!EU && EU.perfil !== 'ver' && (EU.perfil === 'total' || (f && f.properties && f.properties.criado_por === EU.id) || (EU.perfil === 'simples' && metaDe(c).criado_por === EU.id))
+};
+function nomeRepetido(nome, excepto) {
+  const n = String(nome || '').trim().toLowerCase();
+  return catalogo.some(i => i.editavel && i.id !== excepto && String((carregadas[i.id] && carregadas[i.id].meta.nome) || (i.meta && i.meta.nome) || i.nome).trim().toLowerCase() === n);
+}
+function atualizarConta() {
+  document.body.classList.toggle('sem-criar', !pode.criar());
+  const el = $('conta'); if (!el) return;
+  if (!EU) { el.innerHTML = ''; return; }
+  el.innerHTML = `<h3 style="margin-top:0">Utilizador</h3><p>Entrou como <b>${esc(EU.nome)}</b> · ${esc(PERFIS[EU.perfil] || EU.perfil)}</p>
+    <div class="row">${EU.perfil === 'total' ? '<button id="bUtil">Utilizadores</button><button id="bReg">Registo</button>' : ''}<button id="bSair">Mudar de utilizador</button></div>`;
+  if ($('bUtil')) $('bUtil').onclick = verUtilizadores;
+  if ($('bReg')) $('bReg').onclick = verRegisto;
+  $('bSair').onclick = () => {
+    const n = fila.reduce((s, x) => s + x.up.length + x.del.length + (x.meta ? 1 : 0), 0);
+    if (n) { aviso('Ainda há alterações por enviar', `Há ${n} alterações deste telemóvel que ainda não chegaram à Drive. Espere até aparecer "Guardado" (com rede) antes de mudar de utilizador.`); return; }
+    confirmar('Sair e entrar com outra chave neste telemóvel?', 'Mudar de utilizador', () => { ls.set('gp_chave', ''); ls.set('gp_eu', null); EU = null; atualizarConta(); fecharPainel(); pedirChave(false); });
+  };
+}
+async function verUtilizadores() {
+  let lista;
+  try { lista = await api('utilizadores'); } catch (e) { aviso('Sem ligação', 'Para gerir utilizadores é preciso rede. ' + esc(e.message || e)); return; }
+  const opc = v => Object.entries(PERFIS).map(([k, t]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${t}</option>`).join('');
+  abrirDlg(`<h2>Utilizadores</h2><p class="msg" style="margin-top:0">Visualização: só vê. Guarda: acrescenta elementos e altera ou apaga só os seus. Edição simples: cria camadas e altera ou apaga as suas; acrescenta elementos em todas. Edição total: faz tudo.</p>
+    ${lista.map(u => `<div class="ulin" data-id="${esc(u.id)}"><b>${esc(u.nome)}${u.id === EU.id ? ' (eu)' : ''}</b><select data-a="perfil" ${u.id === EU.id ? 'disabled' : ''}>${opc(u.perfil)}</select>
+      ${u.id === EU.id ? '' : `<div class="ub"><button type="button" data-a="chave">Nova chave</button><button type="button" data-a="apagar" class="dan">Apagar</button></div>`}</div>`).join('')}
+    <h3>Novo utilizador</h3>${campo('unome', 'Nome', '')}<label for="f_uperfil">Licença</label><select id="f_uperfil" name="uperfil">${opc('guarda')}</select><p class="erro" id="uErr"></p>
+    <div class="dlgb"><button value="cancel">Fechar</button><button value="ok" class="pri">Criar utilizador</button></div>`,
+    (v, fd) => {
+      const nome = String(fd.get('unome') || '').trim();
+      if (!nome) { $('uErr').textContent = 'Escreva o nome da pessoa.'; $('f_unome').focus(); return false; }
+      api('criarUtilizador', {nome, perfil: fd.get('uperfil')}).then(r => mostrarChave(r.utilizador, r.chave, true)).catch(e => aviso('Não criei', esc(e.message || e)));
+    });
+  form.onchange = async e => {
+    const sel = e.target.closest('select[data-a=perfil]'); if (!sel) return;
+    const id = sel.closest('.ulin').dataset.id;
+    try { await api('alterarUtilizador', {id, perfil: sel.value}); toast('Licença alterada.'); } catch (er) { aviso('Não alterei', esc(er.message || er)); }
+  };
+  form.onclick = e => {
+    const b = e.target.closest('.ulin button'); if (!b) return;
+    const row = b.closest('.ulin'), id = row.dataset.id, nome = row.querySelector('b').textContent;
+    if (b.dataset.a === 'chave') confirmar(`Dar uma chave nova a ${nome}? A chave antiga deixa de funcionar em todos os dispositivos dessa pessoa.`, 'Dar chave nova',
+      () => api('novaChaveUtilizador', {id}).then(r => mostrarChave(r.utilizador, r.chave, false)).catch(er => aviso('Não consegui', esc(er.message || er))));
+    if (b.dataset.a === 'apagar') confirmar(`Apagar o utilizador ${nome}? A chave dessa pessoa deixa de funcionar. O que já gravou fica, com o nome dela.`, 'Apagar utilizador',
+      () => api('apagarUtilizador', {id}).then(() => { toast('Utilizador apagado.'); verUtilizadores(); }).catch(er => aviso('Não apaguei', esc(er.message || er))));
+  };
+}
+function mostrarChave(u, chave, novo) {
+  setTimeout(() => {
+    abrirDlg(`<h2>${novo ? 'Utilizador criado' : 'Chave nova'}</h2><p>${esc(u.nome)} · ${esc(PERFIS[u.perfil])}</p><div class="chave">${esc(chave)}</div>
+      <p class="msg">Envie esta chave à pessoa, com o link da app. Depois de fechar esta janela não a volto a mostrar (pode sempre dar uma chave nova).</p>
+      <div class="dlgb"><button type="button" id="bCopiaChave">Copiar</button><button value="ok" class="pri">Fechar</button></div>`, () => { setTimeout(verUtilizadores, 50); });
+    $('bCopiaChave').onclick = () => { const t = `GISPer\nLink: ${location.origin + location.pathname}\nChave de ${u.nome}: ${chave}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copiado.')).catch(() => toast('Não consegui copiar; selecione a chave.')); };
+  }, 60);
+}
+async function verRegisto() {
+  let l;
+  try { l = await api('registo', {n: 300}); } catch (e) { aviso('Sem ligação', 'Para ver o registo é preciso rede. ' + esc(e.message || e)); return; }
+  abrirDlg(`<h2>Registo</h2><p class="msg" style="margin-top:0">Últimas ${l.length} ações (a mais recente primeiro). Fica guardado na Drive em "GISPer registo.csv".</p>
+    ${l.map(r => `<div class="reg">${esc(r.data.slice(0, 16))} · <b>${esc(r.utilizador)}</b><br>${esc(r.acao)}${r.camada ? ' · ' + esc(r.camada) : ''}${r.detalhe ? ' · ' + esc(r.detalhe) : ''}</div>`).join('') || '<p class="msg">Ainda não há ações registadas.</p>'}
+    <div class="dlgb"><button value="ok" class="pri">Fechar</button></div>`, () => {});
+}
+function confirmarApagarCamada(c, n) {
+  const nome = metaDe(c).nome || nomeBonito(c.info);
+  abrirDlg(`<h2>Apagar a camada "${esc(nome)}"?</h2><p>${n != null ? `Tem ${n} elementos. ` : ''}<b>É definitivo:</b> a camada e todos os seus elementos deixam de existir na app, para todas as pessoas. Não se pode desfazer na app.</p>
+    <label for="f_conf">Para confirmar, escreva APAGAR</label><input id="f_conf" name="conf" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"><p class="erro" id="confErr"></p>
+    <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="dan">Apagar definitivamente</button></div>`,
+    (v, fd) => { if (String(fd.get('conf') || '').trim().toUpperCase() !== 'APAGAR') { $('confErr').textContent = 'Escreva APAGAR para confirmar.'; $('f_conf').focus(); return false; } apagarCamada(c); });
+}
+
+/* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
+let aAtualizar = false;
+async function atualizar() {
+  if (aAtualizar || aEnviar || !navigator.onLine || document.visibilityState !== 'visible' || emEdicao || (dlg && dlg.open) || !ls.get('gp_chave', '')) return;
+  aAtualizar = true;
+  try {
+    const novo = await api('listar');
+    const tmp = catalogo.filter(i => String(i.id).startsWith('tmp:'));
+    const antes = {}; catalogo.forEach(i => antes[i.id] = i);
+    catalogo = novo.concat(tmp.filter(i => !novo.some(x => x.id === i.id))); ls.set('gp_cat', novo);
+    // camadas apagadas por outros
+    noMapa.filter(id => !String(id).startsWith('tmp:') && !catalogo.some(i => i.id === id)).forEach(id => {
+      const c = carregadas[id]; if (c && c.grupo) map.removeLayer(c.grupo);
+      delete carregadas[id]; noMapa = noMapa.filter(x => x !== id); ls.set('gp_mapa', noMapa);
+      if (ls.get('gp_ativa', null) === id) { ls.set('gp_ativa', null); barra(); }
+      toast(`A camada "${c ? c.meta.nome : 'sem nome'}" foi apagada por outra pessoa.`);
+    });
+    // camadas alteradas por outros: ler de novo
+    for (const id of noMapa) {
+      const c = carregadas[id], i = catalogo.find(x => x.id === id); if (!c || !i) continue;
+      if (i.editavel && c.info.mod && i.mod !== c.info.mod && !fila.some(x => x.id === id && x.env)) {
+        const vis = c.visivel; if (c.grupo) map.removeLayer(c.grupo); delete carregadas[id];
+        try { const n = await carregarCamada(i); n.visivel = vis; desenhar(n); } catch (e) { carregadas[id] = c; if (c.grupo && vis) c.grupo.addTo(map); }
+      } else c.info = Object.assign(c.info, {mod: i.mod});
+    }
+    listaCamadas(); barra();
+  } catch (e) {}
+  aAtualizar = false;
+}
+setInterval(atualizar, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(atualizar, 1500); });
+
 /* ---------- Diálogos ---------- */
 const dlg = $('dlg'), form = $('dlgForm');
 function abrirDlg(html, onSubmit, onCancel) {
   if (dlg.open) dlg.close();
+  form.onclick = null; form.onchange = null;
   form.innerHTML = html;
   form.onsubmit = e => { e.preventDefault(); const v = e.submitter ? e.submitter.value : 'ok'; if (v === 'cancel') { dlg.close(); onCancel && onCancel(); return; } if (onSubmit(v, new FormData(form)) !== false) dlg.close(); };
   dlg.showModal();
@@ -902,7 +1055,7 @@ function guardarNovo(geom, extra) {
       <label for="f_nota">Nota</label><textarea id="f_nota" name="nota"></textarea>
       <div class="dlgb"><button value="cancel">Descartar</button><button value="ok" class="pri">Gravar</button></div>`,
       (v, fd) => {
-        const props = Object.assign({_id: uid(), nome: String(fd.get('nome') || '').trim(), nota: String(fd.get('nota') || '').trim(), criado: agora()}, extra || {});
+        const props = Object.assign({_id: uid(), nome: String(fd.get('nome') || '').trim(), nota: String(fd.get('nota') || '').trim(), criado: agora(), criado_por: EU && EU.id, criado_por_nome: EU && EU.nome}, extra || {});
         lerCampos(camposDe(at), fd, props);
         juntarA(at.id, {type: 'Feature', properties: props, geometry: geom});
       },
@@ -912,11 +1065,13 @@ function guardarNovo(geom, extra) {
   }
   const opc = minhas(tipo);
   const pre = opc.find(i => i.id === ultimaCam[tipo]) || opc[0] || null;
+  if (!pode.acrescentar()) { aviso('Sem licença', 'A sua licença é só de visualização.'); return; }
+  if (!opc.length && !pode.criar()) { aviso('Sem camada', 'Não há nenhuma camada deste tipo onde gravar, e a sua licença não deixa criar camadas. Peça a quem tem Edição total ou simples que a crie.'); return; }
   const med = medidas(geom);
   abrirDlg(`<h2>Gravar ${tipo === 'ponto' ? 'ponto' : tipo === 'linha' ? 'linha' : 'polígono'}${med ? ' · ' + med : ''}</h2>
     <label for="f_cam">Camada</label>
-    <select id="f_cam" name="cam">${opc.map(i => `<option value="${esc(i.id)}" ${pre && i.id === pre.id ? 'selected' : ''}>${esc(nomeBonito(i))}</option>`).join('')}<option value="__nova" ${pre ? '' : 'selected'}>＋ Nova camada…</option></select>
-    <div id="novaBox" style="display:${pre ? 'none' : 'block'}">${campo('novaNome', 'Nome da camada nova', '')}<label for="f_novaCor">Cor</label><input id="f_novaCor" name="novaCor" type="color" value="#ffb000"></div>
+    <select id="f_cam" name="cam">${opc.map(i => `<option value="${esc(i.id)}" ${pre && i.id === pre.id ? 'selected' : ''}>${esc(nomeBonito(i))}</option>`).join('')}${pode.criar() ? `<option value="__nova" ${pre ? '' : 'selected'}>＋ Nova camada…</option>` : ''}</select>
+    <div id="novaBox" style="display:${pre ? 'none' : 'block'}">${campo('novaNome', 'Nome da camada nova', '')}<p class="erro" id="novaErr"></p><label for="f_novaCor">Cor</label><input id="f_novaCor" name="novaCor" type="color" value="#ffb000"></div>
     ${campo('nome', 'Nome', '')}
     <div id="cpBox">${inputsCampos(camposDe(pre && (carregadas[pre.id] || {meta: pre.meta})))}</div>
     <label for="f_nota">Nota</label><textarea id="f_nota" name="nota"></textarea>
@@ -926,9 +1081,10 @@ function guardarNovo(geom, extra) {
       if (fd.get('cam') === '__nova') {
         const nome = String(fd.get('novaNome') || '').trim();
         if (!nome) { $('f_novaNome').focus(); return false; }
+        if (nomeRepetido(nome)) { $('novaErr').textContent = 'Já existe uma camada com esse nome. Escolha outro.'; $('f_novaNome').focus(); return false; }
         alvo = novaCamada(nome, tipo, fd.get('novaCor')).id;
       } else alvo = fd.get('cam');
-      const props = Object.assign({_id: uid(), nome: String(fd.get('nome') || '').trim(), nota: String(fd.get('nota') || '').trim(), criado: agora()}, extra || {});
+      const props = Object.assign({_id: uid(), nome: String(fd.get('nome') || '').trim(), nota: String(fd.get('nota') || '').trim(), criado: agora(), criado_por: EU && EU.id, criado_por_nome: EU && EU.nome}, extra || {});
       if (fd.get('cam') !== '__nova') { const ii = catalogo.find(i => i.id === alvo); lerCampos(camposDe(carregadas[alvo] || {meta: ii && ii.meta}), fd, props); }
       const f = {type:'Feature', properties: props, geometry: geom};
       ultimaCam[tipo] = alvo; ls.set('gp_ultima', ultimaCam);
@@ -954,7 +1110,7 @@ async function juntarA(id, f) {
 }
 function novaCamada(nome, tipo, cor, campos) {
   const id = 'tmp:' + uid();
-  const meta = {nome, tipo, cor: cor || '#ffb000', campos: campos || []};
+  const meta = {nome, tipo, cor: cor || '#ffb000', campos: campos || [], criado_por: EU && EU.id, criado_por_nome: EU && EU.nome, criado_em: agora()};
   const info = {id, nome, grupo: 'As minhas camadas', editavel: true, meta};
   catalogo.push(info);
   const tmp = ls.get('gp_tmp', []); tmp.push(info); ls.set('gp_tmp', tmp);
@@ -968,28 +1124,31 @@ function editarDados(c, f) {
   const p = f.properties;
   abrirDlg(`<h2>Editar</h2>${campo('nome', 'Nome', p.nome)}${inputsCampos(camposDe(c), p)}<label for="f_nota">Nota</label><textarea id="f_nota" name="nota">${esc(p.nota || '')}</textarea>
     <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Gravar</button></div>`,
-    (v, fd) => { p.nome = String(fd.get('nome') || '').trim(); p.nota = String(fd.get('nota') || '').trim(); lerCampos(camposDe(c), fd, p); p.editado = agora(); desenhar(c); enfileirar(c, {up: [f]}); });
+    (v, fd) => { p.nome = String(fd.get('nome') || '').trim(); p.nota = String(fd.get('nota') || '').trim(); lerCampos(camposDe(c), fd, p); p.editado = agora(); if (EU) p.editado_por_nome = EU.nome; desenhar(c); enfileirar(c, {up: [f]}); });
 }
 function apagarFt(c, f) {
   c.fc.features = c.fc.features.filter(x => x !== f); desenhar(c); listaCamadas();
   enfileirar(c, {del: [f.properties._id]});
 }
 function configCamada(c) {
-  const ed = c.info.editavel, e = estiloDe(c);
+  const ed = c.info.editavel && pode.camada(c), e = estiloDe(c), m = metaDe(c);
   const corHex = /^#[0-9a-f]{6}$/i.test(e.cor) ? e.cor : '#ffb000';
-  abrirDlg(`<h2>${esc(nomeBonito(c.info))}</h2>${ed ? campo('nome', 'Nome', c.meta.nome) : `<p class="msg">${esc(c.info.grupo)} · só de leitura</p>`}
+  const autor = c.info.editavel && m.criado_por_nome ? `<p class="msg">Criada por ${esc(m.criado_por_nome)}${m.criado_em ? ' em ' + esc(String(m.criado_em).slice(0, 16)) : ''}</p>` : '';
+  abrirDlg(`<h2>${esc(nomeBonito(c.info))}</h2>${autor}${ed ? campo('nome', 'Nome', c.meta.nome) + '<p class="erro" id="nomeErr"></p>' : `<p class="msg">${esc(c.info.grupo)} · ${c.info.editavel ? (pode.acrescentar() ? 'pode acrescentar elementos; nome e campos só quem a criou ou tem Edição total' : 'só de leitura') : 'só de leitura'}</p>`}
     <label for="f_cor">Cor</label><input id="f_cor" name="cor" type="color" value="${esc(corHex)}">
     <p class="msg">${c.fc.features.length} elementos</p>
     ${ed ? editorCampos(camposDe(c)) : ''}
     <div class="dlgb"><button value="tab">Ver tabela de dados</button></div>
-    ${ed ? '<div class="dlgb"><button value="ed" class="pri">Acrescentar ou editar elementos</button></div><div class="dlgb"><button value="del" class="dan">Apagar camada</button></div>' : ''}
+    ${c.info.editavel && pode.acrescentar() ? '<div class="dlgb"><button value="ed" class="pri">Acrescentar ou editar elementos</button></div>' : ''}${ed ? '<div class="dlgb"><button value="del" class="dan">Apagar camada</button></div>' : ''}
     <div class="dlgb"><button value="cancel">Fechar</button><button value="ok" class="pri">Gravar</button></div>`,
     (v, fd) => {
       if (v === 'tab') { abrirTabela(c); return; }
       if (v === 'ed') { fecharPainel(); porAtiva(c.id); return; }
-      if (v === 'del') { setTimeout(() => confirmar(`Apagar a camada "${c.meta.nome}" com ${c.fc.features.length} elementos? Vai para o lixo da Drive (pode ser recuperada lá durante 30 dias).`, 'Apagar camada', () => apagarCamada(c)), 50); return; }
+      if (v === 'del') { setTimeout(() => confirmarApagarCamada(c, c.fc.features.length), 50); return; }
       if (ed) {
-        c.meta.nome = String(fd.get('nome') || '').trim() || c.meta.nome; c.meta.cor = fd.get('cor'); c.meta.campos = lerEditorCampos(); c.info.meta = c.meta;
+        const nn = String(fd.get('nome') || '').trim();
+        if (nn && nomeRepetido(nn, c.id)) { $('nomeErr').textContent = 'Já existe uma camada com esse nome. Escolha outro.'; $('f_nome').focus(); return false; }
+        c.meta.nome = nn || c.meta.nome; c.meta.cor = fd.get('cor'); c.meta.campos = lerEditorCampos(); c.info.meta = c.meta;
         enfileirar(c, {meta: true});
       } else { cores[c.id] = fd.get('cor'); ls.set('gp_cores', cores); }
       desenhar(c); listaCamadas();
@@ -1023,7 +1182,7 @@ function editarForma(c, f, l) {
 function fimEdicao(gravar) {
   if (!emEdicao) return;
   const {c, f, l} = emEdicao;
-  if (gravar) { f.geometry = l.toGeoJSON().geometry; f.properties.editado = agora(); enfileirar(c, {up: [f]}); }
+  if (gravar) { f.geometry = l.toGeoJSON().geometry; f.properties.editado = agora(); if (EU) f.properties.editado_por_nome = EU.nome; enfileirar(c, {up: [f]}); }
   else f.geometry = JSON.parse(emEdicao.antes);
   l.pm && l.pm.disable(); l.dragging && l.dragging.disable();
   emEdicao = null; $('editbar').style.display = 'none'; desenhar(c);
@@ -1214,14 +1373,17 @@ $('bCamadas').onclick = () => abrirPainel('vMapa'); $('bFechaPainel').onclick = 
 $('bAdd').onclick = () => abrirPainel('vBiblio'); $('bAddEd').onclick = () => abrirPainel('vMapa');
 $('fundo').onclick = e => { const b = e.target.closest('button'); if (b) porFundo(b.dataset.f); };
 $('bNova').onclick = () => {
-  abrirDlg(`<h2>Nova camada</h2>${campo('nome', 'Nome da camada', '')}
+  if (!pode.criar()) { aviso('Sem licença', 'A sua licença não deixa criar camadas.'); return; }
+  abrirDlg(`<h2>Nova camada</h2>${campo('nome', 'Nome da camada', '')}<p class="erro" id="nomeErr"></p>
   <label>Tipo</label>
   <div class="seg" id="tipoSeg"><button type="button" data-t="ponto" class="on">Pontos</button><button type="button" data-t="linha">Linhas</button><button type="button" data-t="poligono">Polígonos</button></div>
   <input type="hidden" name="tipo" id="f_tipo" value="ponto">
   <label for="f_cor">Cor</label><input id="f_cor" name="cor" type="color" value="#ffb000">
   ${editorCampos([])}
   <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Criar e começar</button></div>`,
-  (v, fd) => { const n = String(fd.get('nome') || '').trim(); if (!n) { $('f_nome').focus(); return false; } const c = novaCamada(n, fd.get('tipo'), fd.get('cor'), lerEditorCampos()); porAtiva(c.id); });
+  (v, fd) => { const n = String(fd.get('nome') || '').trim(); if (!n) { $('f_nome').focus(); return false; }
+    if (nomeRepetido(n)) { $('nomeErr').textContent = 'Já existe uma camada com esse nome. Escolha outro.'; $('f_nome').focus(); return false; }
+    const c = novaCamada(n, fd.get('tipo'), fd.get('cor'), lerEditorCampos()); porAtiva(c.id); });
   ligarEditorCampos();
   $('tipoSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('f_tipo').value = b.dataset.t; $('tipoSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
 };
@@ -1233,8 +1395,9 @@ $('bCentro').onclick = centrar;
 /* ---------- Arranque ---------- */
 async function arrancar() {
   if (!ls.get('gp_chave', '')) { $('loading').style.display = 'none'; pedirChave(false); return; }
-  try { const cfg = await api('config'); ls.set('gp_config', cfg); CENTRO = cfg.centro; SAT_CAIXA = cfg.caixa; }
+  try { const cfg = await api('config'); ls.set('gp_config', cfg); CENTRO = cfg.centro; SAT_CAIXA = cfg.caixa; EU = cfg.eu || null; ls.set('gp_eu', EU); }
   catch (e) { if (/chave/i.test(e.message || '')) return; }
+  atualizarConta();
   await carregar();
   centrar();
   const at = ls.get('gp_ativa', null); if (at) await porAtiva(at); else barra();
