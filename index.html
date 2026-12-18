@@ -239,7 +239,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">GISPer · versão de 18 dez 2026</p>
+      <p id="versao">GISPer · versão de 18 dez 2026 (b)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -316,7 +316,7 @@ function pedirChave(errada) {
 }
 
 /* ---------- Mapa ---------- */
-const map = L.map('map', {zoomControl:false, maxZoom:21, zoomSnap:0.25});
+const map = L.map('map', {zoomControl:false, maxZoom:21, zoomSnap:0.25, renderer: L.svg({padding: 1})}); // margem grande: as linhas não ficam cortadas ao arrastar o mapa (iPad)
 L.control.zoom({position:'bottomright'}).addTo(map);
 L.control.scale({imperial:false, position:'bottomleft'}).addTo(map);
 /* ---------- Satélite guardado no telemóvel (para usar sem rede) ---------- */
@@ -348,11 +348,23 @@ const SatGuardado = L.TileLayer.extend({
     const img = document.createElement('img'); img.alt = '';
     const fonte = this.options.fonte || 'esri';
     const k = (fonte === 'esri' ? '' : fonte + '/') + `${c.z}/${c.x}/${c.y}`;
-    img.onload = () => done(null, img); img.onerror = () => done(new Error('sem imagem'), img);
+    img.onload = () => { if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src); done(null, img); }; img.onerror = () => done(new Error('sem imagem'), img); // liberta a memória das imagens guardadas
+    const outra = fonte === 'esri' ? 'dgt' : 'esri', kOutra = (outra === 'esri' ? '' : outra + '/') + `${c.z}/${c.x}/${c.y}`;
+    const dentroDaHerdade = () => { if (!SAT_CAIXA || c.z < SAT_Z[0] || c.z > SAT_Z[1]) return false; const [s_, w_, n_, e_] = SAT_CAIXA;
+      return c.x >= lon2x(w_, c.z) && c.x <= lon2x(e_, c.z) && c.y >= lat2y(n_, c.z) && c.y <= lat2y(s_, c.z); };
     tileGet(k).then(b => {
-      if (b) img.src = URL.createObjectURL(b);
-      else if (navigator.onLine) img.src = FONTES_SAT[fonte](c);
-      else done(new Error('sem rede'), img);
+      if (b) { img.src = URL.createObjectURL(b); return; }
+      if (navigator.onLine) {
+        const url = FONTES_SAT[fonte](c);
+        if (!dentroDaHerdade()) { img.src = url; return; }
+        // com rede, dentro da herdade: mostra e guarda logo no telemóvel, para ficar disponível sem rede
+        fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+          .then(bl => { img.src = URL.createObjectURL(bl); tilePut(k, bl); })
+          .catch(() => { img.src = url; });
+        return;
+      }
+      // sem rede: se não houver esta imagem guardada, usa a do outro satélite, se existir
+      tileGet(kOutra).then(b2 => { if (b2) img.src = URL.createObjectURL(b2); else done(new Error('sem rede'), img); });
     });
     return img;
   }
