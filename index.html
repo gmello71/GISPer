@@ -25,6 +25,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .bar{position:fixed;left:0;right:0;z-index:1000;background:var(--bar);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #top{top:0;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 6px) 10px 6px}
 #top h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bAtualizar.roda svg{animation:roda 1s linear infinite}@keyframes roda{to{transform:rotate(360deg)}}
 #sync{font-size:13px;padding:4px 10px;border-radius:14px;background:rgba(255,255,255,.12);white-space:nowrap}
 #sync.pend{background:var(--acc);color:#111}#sync.err{background:var(--red)}
 .ib{min-width:44px;height:44px;border-radius:10px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
@@ -175,6 +176,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
 <div id="top" class="bar">
   <img src="icon-192.png" alt="" style="width:30px;height:30px;border-radius:7px;flex:none"><h1>GISPer</h1>
   <span id="sync">—</span>
+  <button class="ib" id="bAtualizar" aria-label="Atualizar"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
   <button class="ib" id="bCentro" aria-label="Ver a herdade toda"><svg viewBox="0 0 24 24"><path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"/></svg></button>
   <button class="ib" id="bCamadas" aria-label="Camadas"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5zM2 13l10 5 10-5M2 18l10 5 10-5"/></svg></button>
 </div>
@@ -242,7 +244,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">GISPer · versão de 18 dez 2026 (g)</p>
+      <p id="versao">GISPer · versão de 18 dez 2026 (h)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -556,13 +558,21 @@ function desenhar(c) {
       l.bindPopup(() => popupHtml(c, f), {maxWidth: 300});
       // em modo de tocar/desenhar no mapa, um toque numa área preenchida conta como toque no mapa
       l.on('click', ev => { if (tocarPonto || (rec && rec.modo === 'mapa')) { map.closePopup(); map.fire('click', {latlng: ev.latlng}); } });
-      const r = x.rotulo === false ? null : x.rotulo === true ? (e.rotulo || 'nome') : e.rotulo, p = f.properties || {};
-      if (r && p[r] != null && p[r] !== '') l.bindTooltip(esc(p[r]), {permanent: true, direction: 'center', className: 'rot'});
+      const p = f.properties || {}, modo = modoRotulo(c, e, x);
+      const txt = modo === 'camada' ? (c.meta.nome || nomeBonito(c.info)) : modo === 'elemento' ? p[e.rotulo || 'nome'] : null;
+      if (txt != null && txt !== '') l.bindTooltip(esc(txt), {permanent: true, direction: 'center', className: 'rot'});
     }
   });
   if (c.visivel) c.grupo.addTo(map);
   empilhar();
   legenda();
+}
+function modoRotulo(c, e, x) { // 'nada' | 'camada' | 'elemento'
+  if (x.rotulo === false || x.rotulo === 'nada') return 'nada';
+  if (x.rotulo === 'camada' || x.rotulo === 'elemento') return x.rotulo;
+  if (x.rotulo === true) return 'elemento';
+  if (!e.rotulo) return 'nada';
+  return c.info.editavel && c.fc.features.length === 1 ? 'camada' : 'elemento'; // batida com um só polígono: mostra o nome da camada
 }
 function empilhar() { // a ordem da lista "No mapa" (de cima para baixo) é a ordem no mapa
   noMapa.forEach((id, k) => {
@@ -1060,8 +1070,24 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-async function atualizar() {
-  if (aAtualizar || aEnviar || !navigator.onLine || document.visibilityState !== 'visible' || emEdicao || (dlg && dlg.open) || !ls.get('gp_chave', '')) return;
+const VERSAO_APP = '18 dez 2026 (h)';
+async function versaoNova() { // há uma versão nova da app no site?
+  try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
+}
+async function atualizarAgora() {
+  if (!navigator.onLine) { toast('Sem rede: mostra-se o que está guardado neste aparelho.'); return; }
+  const b = $('bAtualizar'); b.classList.add('roda');
+  await enviar();
+  const v = await versaoNova();
+  if (v) { toast('Há uma versão nova da app. A abrir…'); setTimeout(() => location.reload(), 900); return; }
+  await atualizar(true);
+  b.classList.remove('roda'); toast('Atualizado.');
+}
+$('bAtualizar').onclick = atualizarAgora;
+let ultimaVersao = 0;
+async function atualizar(forcar) {
+  if (aAtualizar || aEnviar || !navigator.onLine || !ls.get('gp_chave', '')) return;
+  if (!forcar && (document.visibilityState !== 'visible' || emEdicao || (dlg && dlg.open))) return;
   aAtualizar = true;
   try {
     const novo = await api('listar');
@@ -1092,7 +1118,11 @@ async function atualizar() {
   aAtualizar = false;
 }
 setInterval(atualizar, 60000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(atualizar, 1500); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  setTimeout(atualizar, 1500);
+  if (Date.now() - ultimaVersao > 600000 && navigator.onLine) { ultimaVersao = Date.now(); versaoNova().then(v => { if (v && !fila.length && !emEdicao && !(dlg && dlg.open)) location.reload(); }); }
+});
 
 /* ---------- Diálogos ---------- */
 const dlg = $('dlg'), form = $('dlgForm');
@@ -1250,8 +1280,8 @@ function controlosEstilo(c) {
     h += `<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="es_enc" type="checkbox" ${encher ? 'checked' : ''} style="width:22px;height:22px"> Preencher com cor</label>`;
     h += `<div id="es_opbox" style="display:${encher ? 'block' : 'none'}">` + sl('es_op', 'Opacidade do preenchimento', 0, 100, 5, pct(x.opac ?? (e.encher != null ? e.encher : .25)), ' %') + '</div>';
   }
-  const rot = x.rotulo != null ? !!x.rotulo : !!e.rotulo;
-  h += `<label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input id="es_rot" type="checkbox" ${rot ? 'checked' : ''} style="width:22px;height:22px"> Mostrar o nome no mapa</label>`;
+  const rot = modoRotulo(c, e, x);
+  h += `<label for="es_rot">Nome no mapa</label><select id="es_rot">${[['nada', 'Não mostrar'], ['camada', 'Nome da camada'], ['elemento', 'Nome de cada elemento']].map(([v, t]) => `<option value="${v}" ${rot === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   return h + `<p class="msg" style="margin-top:4px">${quem}</p>`;
 }
 function ligarEstilo(c) {
@@ -1262,7 +1292,7 @@ function ligarEstilo(c) {
     if ($('es_op')) o.opac = +$('es_op').value / 100;
     if ($('es_peso')) o.peso = +$('es_peso').value;
     if ($('es_opl')) o.opacLinha = +$('es_opl').value / 100;
-    if ($('es_rot')) o.rotulo = $('es_rot').checked;
+    if ($('es_rot')) o.rotulo = $('es_rot').value;
     if ($('es_enc')) { o.encher = $('es_enc').checked; $('es_opbox').style.display = o.encher ? 'block' : 'none'; }
     ids.forEach(id => { const v = $(id + '_v'); if (v && $(id) && $(id).type === 'range') v.textContent = $(id).value + (id === 'es_peso' ? ' px' : ' %'); });
     return o;
@@ -1515,7 +1545,7 @@ $('bNova').onclick = () => {
   ligarEditorCampos(); ligarCategoria();
   $('tipoSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('f_tipo').value = b.dataset.t; $('tipoSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
 };
-$('bRecarregar').onclick = () => { fecharPainel(); carregar(); };
+$('bRecarregar').onclick = () => { fecharPainel(); atualizarAgora(); };
 $('bSat').onclick = () => { fecharPainel(); descarregarSat(); };
 estadoSat();
 $('bCentro').onclick = centrar;
