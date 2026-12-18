@@ -242,7 +242,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">GISPer · versão de 18 dez 2026 (e)</p>
+      <p id="versao">GISPer · versão de 18 dez 2026 (f)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -555,7 +555,7 @@ function desenhar(c) {
       l.bindPopup(() => popupHtml(c, f), {maxWidth: 300});
       // em modo de tocar/desenhar no mapa, um toque numa área preenchida conta como toque no mapa
       l.on('click', ev => { if (tocarPonto || (rec && rec.modo === 'mapa')) { map.closePopup(); map.fire('click', {latlng: ev.latlng}); } });
-      const r = e.rotulo, p = f.properties || {};
+      const r = x.rotulo === false ? null : x.rotulo === true ? (e.rotulo || 'nome') : e.rotulo, p = f.properties || {};
       if (r && p[r] != null && p[r] !== '') l.bindTooltip(esc(p[r]), {permanent: true, direction: 'center', className: 'rot'});
     }
   });
@@ -1239,18 +1239,21 @@ function controlosEstilo(c) {
     h += `<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="es_enc" type="checkbox" ${encher ? 'checked' : ''} style="width:22px;height:22px"> Preencher com cor</label>`;
     h += `<div id="es_opbox" style="display:${encher ? 'block' : 'none'}">` + sl('es_op', 'Opacidade do preenchimento', 0, 100, 5, pct(x.opac ?? (e.encher != null ? e.encher : .25)), ' %') + '</div>';
   }
+  const rot = x.rotulo != null ? !!x.rotulo : !!e.rotulo;
+  h += `<label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input id="es_rot" type="checkbox" ${rot ? 'checked' : ''} style="width:22px;height:22px"> Mostrar o nome no mapa</label>`;
   return h + `<p class="msg" style="margin-top:4px">${quem}</p>`;
 }
 function ligarEstilo(c) {
-  const ids = ['es_tam', 'es_op', 'es_peso', 'es_opl', 'es_enc'];
+  const ids = ['es_tam', 'es_op', 'es_peso', 'es_opl', 'es_enc', 'es_rot'];
   const ler = () => {
     const o = {};
     if ($('es_tam')) o.tamanho = +$('es_tam').value / 100;
     if ($('es_op')) o.opac = +$('es_op').value / 100;
     if ($('es_peso')) o.peso = +$('es_peso').value;
     if ($('es_opl')) o.opacLinha = +$('es_opl').value / 100;
+    if ($('es_rot')) o.rotulo = $('es_rot').checked;
     if ($('es_enc')) { o.encher = $('es_enc').checked; $('es_opbox').style.display = o.encher ? 'block' : 'none'; }
-    ids.forEach(id => { const v = $(id + '_v'); if (v && $(id)) v.textContent = $(id).value + (id === 'es_peso' ? ' px' : ' %'); });
+    ids.forEach(id => { const v = $(id + '_v'); if (v && $(id) && $(id).type === 'range') v.textContent = $(id).value + (id === 'es_peso' ? ' px' : ' %'); });
     return o;
   };
   const vivo = () => { c._previa = ler(); desenhar(c); };
