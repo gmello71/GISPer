@@ -242,7 +242,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">GISPer · versão de 18 dez 2026 (f)</p>
+      <p id="versao">GISPer · versão de 18 dez 2026 (g)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -507,6 +507,7 @@ function especieDe(p) {
 }
 function estiloDe(c) {
   const n = c.info.nome, cor = cores[c.id];
+  if (c.info.editavel && c.meta.origem_nome) { const b = estiloDe({id: c.id, info: {nome: c.meta.origem_nome, papel: c.info.papel}, meta: {}}); return Object.assign(b, {cor: c.meta.cor || b.cor, tipo: c.meta.tipo}); }
   if (c.info.editavel) return {cor: c.meta.cor || '#ffb000', simbolo: c.meta.simbolo || 'circulo', rotulo: c.meta.rotulo, tipo: c.meta.tipo};
   if (c.info.papel === 'limite') return {cor: cor || '#ffffff', contorno: true, peso: 3};
   if (/^Zonas_dos_Guardas/i.test(n)) return {cor: cor || '#ffe08a', contorno: true, traco: '6 5', rotulo: 'nome'};
@@ -547,7 +548,7 @@ function desenhar(c) {
     },
     pointToLayer: (f, ll) => {
       const p = f.properties || {};
-      if (ed || e.simbolo === 'quadrado' || e.simbolo === 'losango') return L.marker(ll, {icon: iconeDiv(e.simbolo, e.corPonto ? e.corPonto(p) : e.cor, Math.round((ed ? 16 : 13) * mult)), opacity: op(x.opac) ?? 1});
+      if (ed || e.simbolo === 'quadrado' || e.simbolo === 'losango') return L.marker(ll, {icon: iconeDiv(e.simbolo, e.corPonto ? e.corPonto(p) : e.cor, Math.round((ed && !c.meta.origem_nome ? 16 : 13) * mult)), opacity: op(x.opac) ?? 1});
       return L.circleMarker(ll, {renderer: canvas, radius: (e.raio ? e.raio(p) : 5) * mult, color: '#000', weight: 1, opacity: op(x.opac) ?? 1, fillColor: e.corPonto ? e.corPonto(p) : e.cor, fillOpacity: op(x.opac) ?? .9});
     },
     onEachFeature: (f, l) => {
@@ -839,6 +840,9 @@ function aplicarFilaLocal(c) { // mostra o que ainda não foi enviado
   });
 }
 
+function trocarPorCopias(l) { // camada do ArcGIS que passou a ter cópia editável: usa a cópia
+  return (l || []).map(id => catalogo.some(i => i.id === id) ? id : ((catalogo.find(i => i.meta && i.meta.origem_id === id) || {}).id || id)).filter((x, k, a) => a.indexOf(x) === k);
+}
 async function carregar() {
   $('loading').style.display = 'flex'; $('loadTxt').textContent = 'A abrir o mapa…';
   try { catalogo = await api('listar'); ls.set('gp_cat', catalogo); }
@@ -853,6 +857,7 @@ async function carregar() {
   Object.values(carregadas).forEach(c => c.grupo && map.removeLayer(c.grupo));
   Object.keys(carregadas).forEach(k => delete carregadas[k]);
   if (!noMapa) { const lim = catalogo.find(i => i.papel === 'limite'); if (catalogo.length) { noMapa = lim ? [lim.id] : []; ls.set('gp_mapa', noMapa); } else noMapa = []; }
+  noMapa = trocarPorCopias(noMapa); ls.set('gp_mapa', noMapa);
   noMapa = noMapa.filter(id => catalogo.some(i => i.id === id));
   listaCamadas();
   $('loading').style.display = 'none';
@@ -1063,6 +1068,10 @@ async function atualizar() {
     const tmp = catalogo.filter(i => String(i.id).startsWith('tmp:'));
     const antes = {}; catalogo.forEach(i => antes[i.id] = i);
     catalogo = novo.concat(tmp.filter(i => !novo.some(x => x.id === i.id))); ls.set('gp_cat', novo);
+    // camadas do ArcGIS que outra pessoa tornou editáveis: trocar pela cópia
+    const antesN = noMapa.slice(); noMapa = trocarPorCopias(noMapa);
+    for (const [k, id] of antesN.entries()) if (noMapa[k] !== id && carregadas[id]) { const c = carregadas[id]; if (c.grupo) map.removeLayer(c.grupo); delete carregadas[id]; porNoMapa(noMapa[k]); }
+    ls.set('gp_mapa', noMapa);
     // camadas apagadas por outros
     noMapa.filter(id => !String(id).startsWith('tmp:') && !catalogo.some(i => i.id === id)).forEach(id => {
       const c = carregadas[id]; if (c && c.grupo) map.removeLayer(c.grupo);
@@ -1200,11 +1209,13 @@ function configCamada(c) {
     <p class="msg">${c.fc.features.length} elementos</p>
     ${ed ? editorCampos(camposDe(c)) : ''}
     <div class="dlgb"><button value="tab">Ver tabela de dados</button></div>
+    ${!c.info.editavel && EU && EU.perfil === 'total' ? '<div class="dlgb"><button value="copiar" class="pri">Tornar editável</button></div><p class="msg" style="margin-top:2px">Para mudar nome, forma, elementos e campos. O ficheiro original do ArcGIS fica intacto na Drive.</p>' : ''}
     ${c.info.editavel && pode.acrescentar() ? '<div class="dlgb"><button value="ed" class="pri">Acrescentar ou editar elementos</button></div>' : ''}${ed ? '<div class="dlgb"><button value="del" class="dan">Apagar camada</button></div>' : ''}
     <div class="dlgb"><button value="cancel">Fechar</button><button value="ok" class="pri">Gravar</button></div>`,
     (v, fd) => {
       const novoEst = c._previa; delete c._previa;
       if (v === 'tab') { desenhar(c); abrirTabela(c); return; }
+      if (v === 'copiar') { desenhar(c); setTimeout(() => tornarEditavel(c), 50); return; }
       if (v === 'ed' || v === 'del') desenhar(c);
       if (v === 'ed') { fecharPainel(); porAtiva(c.id); return; }
       if (v === 'del') { setTimeout(() => confirmarApagarCamada(c, c.fc.features.length), 50); return; }
@@ -1260,6 +1271,18 @@ function ligarEstilo(c) {
   ids.forEach(id => { const el = $(id); if (el) { el.addEventListener('input', vivo); el.addEventListener('change', vivo); } });
 }
 
+function tornarEditavel(c) {
+  const nome = nomeBonito(c.info);
+  confirmar(`Tornar "${nome}" editável? A app cria uma cópia editável com o mesmo nome, que substitui esta camada na app para todas as pessoas. O ficheiro original do ArcGIS fica intacto na Drive (é o que se usa nas análises).`, 'Tornar editável', async () => {
+    const x = estiloExtra(c), e = estiloDe(c);
+    let r;
+    try { r = await api('copiarParaEditar', {id: c.id, nome, categoria: c.info.grupo, meta: {cor: e.cor, estilo: Object.keys(x).length ? x : undefined}}); }
+    catch (er) { aviso('Não consegui', 'É preciso rede. ' + esc(er.message || er)); return; }
+    noMapa = noMapa.map(id => id === c.id ? r.id : id); ls.set('gp_mapa', noMapa);
+    if (estilos[c.id]) { delete estilos[c.id]; ls.set('gp_estilos', estilos); }
+    fecharPainel(); await carregar(); toast(`"${r.nome}" já é editável.`);
+  });
+}
 async function apagarCamada(c) {
   if (!String(c.id).startsWith('tmp:')) {
     try { await api('apagarCamada', {id: c.id}); } catch (e) { aviso('Não apaguei', 'Preciso de rede para apagar uma camada. ' + esc(e.message || e)); return; }
