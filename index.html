@@ -30,6 +30,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #sync.pend{background:var(--acc);color:#111}#sync.err{background:var(--red)}
 .ib{min-width:44px;height:44px;border-radius:10px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .ib:active{background:rgba(255,255,255,.15)}
+.ib svg{width:22px;height:22px;flex:none;color:#fff}
 #tools{bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:6px 6px calc(env(safe-area-inset-bottom) + 6px)}
 #tools.ed{grid-template-columns:repeat(4,minmax(0,1fr))}
 #tools [data-m]{display:none}
@@ -176,7 +177,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
 <div id="top" class="bar">
   <img src="icon-192.png" alt="" style="width:30px;height:30px;border-radius:7px;flex:none"><h1>GISPer</h1>
   <span id="sync">—</span>
-  <button class="ib" id="bAtualizar" aria-label="Atualizar"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
+  <button class="ib" id="bAtualizar" aria-label="Atualizar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11 A8 8 0 1 0 17.7 17.7"/><polyline points="20 4 20 11 13 11"/></svg></button>
   <button class="ib" id="bCentro" aria-label="Ver a herdade toda"><svg viewBox="0 0 24 24"><path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"/></svg></button>
   <button class="ib" id="bCamadas" aria-label="Camadas"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5zM2 13l10 5 10-5M2 18l10 5 10-5"/></svg></button>
 </div>
@@ -244,7 +245,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">GISPer · versão de 18 dez 2026 (h)</p>
+      <p id="versao">GISPer · versão de 18 dez 2026 (i)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -1070,7 +1071,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '18 dez 2026 (h)';
+const VERSAO_APP = '18 dez 2026 (i)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
