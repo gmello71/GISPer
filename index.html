@@ -245,7 +245,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">GISPer · versão de 18 dez 2026 (i)</p>
+      <p id="versao">GISPer · versão de 19 dez 2026 (j)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -614,13 +614,18 @@ function perto(g) {
   while (Array.isArray(c[0])) c = c[0];
   return !CENTRO || (Math.abs(c[1] - CENTRO[0]) < LONGE && Math.abs(c[0] - CENTRO[1]) < LONGE);
 }
-function guardarCache(id, txt) { try { localStorage.setItem('gp_c_' + id, txt); } catch (e) { try { localStorage.removeItem('gp_c_' + id); } catch (e2) {} } }
+let cmod = ls.get('gp_cmod', {}); // data (mod) da versão guardada de cada camada
+function guardarCache(id, txt, mod) { try { localStorage.setItem('gp_c_' + id, txt); if (mod) { cmod[id] = mod; ls.set('gp_cmod', cmod); } } catch (e) { try { localStorage.removeItem('gp_c_' + id); delete cmod[id]; ls.set('gp_cmod', cmod); } catch (e2) {} } }
 function lerCache(id) { try { return localStorage.getItem('gp_c_' + id); } catch (e) { return null; } }
-async function carregarCamada(info) {
+async function carregarCamada(info, soCache) {
   if (carregadas[info.id]) return carregadas[info.id];
   let txt = null;
-  try { txt = (await api('ler', {id: info.id})).conteudo; guardarCache(info.id, txt); }
-  catch (e) { txt = lerCache(info.id); if (!txt) throw e; }
+  // se a versão guardada neste aparelho é a mesma da Drive (ou se estamos a abrir depressa), não vai à rede
+  if (soCache || (info.mod && cmod[info.id] === info.mod)) txt = lerCache(info.id);
+  if (!txt) {
+    try { const r = await api('ler', {id: info.id}); txt = r.conteudo; guardarCache(info.id, txt, r.mod || info.mod); }
+    catch (e) { txt = lerCache(info.id); if (!txt) throw e; }
+  }
   const fc = JSON.parse(txt);
   // nas camadas da biblioteca ignora elementos longe da herdade (lixo dos ficheiros antigos); nas minhas camadas mostra tudo
   fc.features = (fc.features || []).filter(f => f && f.geometry && (info.editavel || perto(f.geometry)));
@@ -632,13 +637,13 @@ async function carregarCamada(info) {
   return c;
 }
 const aCarregar = new Set();
-async function porNoMapa(id, zoom) {
+async function porNoMapa(id, zoom, soCache) {
   const info = catalogo.find(i => i.id === id); if (!info) return;
   if (info.grande) { aviso('Camada grande demais', `${esc(nomeBonito(info))} tem ${(info.bytes / 1e6).toFixed(1).replace('.', ',')} MB e é pesada demais para o telemóvel.`); return; }
   if (!noMapa.includes(id)) { noMapa.push(id); ls.set('gp_mapa', noMapa); }
   aCarregar.add(id); listaCamadas();
   try {
-    const c = await carregarCamada(info); c.visivel = true; desenhar(c);
+    const c = await carregarCamada(info, soCache); c.visivel = true; desenhar(c);
     if (zoom && c.fc.features.length) map.fitBounds(c.grupo.getBounds(), Object.assign({maxZoom: 18}, MARGEM));
   } catch (e) {
     noMapa = noMapa.filter(x => x !== id); ls.set('gp_mapa', noMapa);
@@ -854,14 +859,16 @@ function aplicarFilaLocal(c) { // mostra o que ainda não foi enviado
 function trocarPorCopias(l) { // camada do ArcGIS que passou a ter cópia editável: usa a cópia
   return (l || []).map(id => catalogo.some(i => i.id === id) ? id : ((catalogo.find(i => i.meta && i.meta.origem_id === id) || {}).id || id)).filter((x, k, a) => a.indexOf(x) === k);
 }
-async function carregar() {
-  $('loading').style.display = 'flex'; $('loadTxt').textContent = 'A abrir o mapa…';
-  try { catalogo = await api('listar'); ls.set('gp_cat', catalogo); }
+async function carregar(rapido) {
+  $('loading').style.display = rapido ? 'none' : 'flex'; $('loadTxt').textContent = 'A abrir o mapa…';
+  try { if (rapido) throw new Error('rápido'); catalogo = await api('listar'); ls.set('gp_cat', catalogo); }
   catch (e) {
+    if (rapido) catalogo = ls.get('gp_cat', []); else {
     catalogo = ls.get('gp_cat', []);
     if (/chave/i.test(e.message || '')) { $('loading').style.display = 'none'; return; }
     if (!catalogo.length) aviso('Sem ligação', 'Não consegui carregar a lista de camadas: ' + esc(e.message || e));
     else if (navigator.onLine) aviso('Sem ligação', 'Não consegui falar com a Drive. Mostro o que está guardado neste telemóvel.');
+    }
   }
   // camadas novas criadas sem rede e ainda não enviadas
   ls.get('gp_tmp', []).forEach(i => { if (!catalogo.some(x => x.id === i.id)) catalogo.push(i); });
@@ -872,8 +879,8 @@ async function carregar() {
   noMapa = noMapa.filter(id => catalogo.some(i => i.id === id));
   listaCamadas();
   $('loading').style.display = 'none';
-  await Promise.all(noMapa.map(id => porNoMapa(id)));
-  enviar();
+  await Promise.all(noMapa.map(id => porNoMapa(id, false, rapido)));
+  if (!rapido) enviar();
 }
 
 function centrar() {
@@ -1071,7 +1078,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '18 dez 2026 (i)';
+const VERSAO_APP = '19 dez 2026 (j)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1554,11 +1561,20 @@ $('bCentro').onclick = centrar;
 /* ---------- Arranque ---------- */
 async function arrancar() {
   if (!ls.get('gp_chave', '')) { $('loading').style.display = 'none'; pedirChave(false); return; }
-  try { const cfg = await api('config'); ls.set('gp_config', cfg); CENTRO = cfg.centro; SAT_CAIXA = cfg.caixa; EU = cfg.eu || null; ls.set('gp_eu', EU); }
-  catch (e) { if (/chave/i.test(e.message || '')) return; }
-  atualizarConta();
-  await carregar();
-  centrar();
+  const config = () => api('config').then(cfg => { ls.set('gp_config', cfg); CENTRO = cfg.centro; SAT_CAIXA = cfg.caixa; EU = cfg.eu || null; ls.set('gp_eu', EU); atualizarConta(); });
+  // abrir já com o que está guardado neste aparelho; as novidades chegam logo a seguir, em fundo
+  const rapido = !!(ls.get('gp_eu', null) && ls.get('gp_cat', []).length && ls.get('gp_config', null));
+  if (rapido) {
+    atualizarConta();
+    await carregar(true);
+    centrar();
+    setTimeout(async () => { try { await config(); } catch (e) { if (/chave/i.test(e.message || '')) return; } enviar(); atualizar(true); }, 300);
+  } else {
+    try { await config(); } catch (e) { if (/chave/i.test(e.message || '')) return; }
+    atualizarConta();
+    await carregar();
+    centrar();
+  }
   const at = ls.get('gp_ativa', null); if (at) await porAtiva(at); else barra();
   if (rec) { abrirPainelRec(); if (rec.modo !== 'mapa') ligarGps(); aviso('Percurso retomado', `Havia um percurso a meio com ${rec.pts.length} pontos. Continua a gravar a partir daqui.`); }
 }
