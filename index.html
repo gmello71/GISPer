@@ -87,6 +87,14 @@ body.sem-criar #bNova{display:none!important}
 .reg{font-size:12.5px;border-bottom:1px solid var(--line);padding:6px 0}.reg b{font-weight:600}
 #gpsinfo{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 64px);z-index:1000;background:var(--bar);border-radius:10px;padding:6px 10px;font-size:13px;display:none}
 #rec{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:1001;background:var(--bar);border-radius:16px;padding:12px;display:none;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+#cont{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:1001;background:var(--bar);border-radius:16px;padding:12px;display:none;box-shadow:0 6px 24px rgba(0,0,0,.4);max-width:560px;margin:0 auto}
+body.contar #cont{display:block}body.contar #tools,body.contar #leg{display:none!important}body.contar .leaflet-bottom{bottom:300px}body.contar .leaflet-container{cursor:crosshair}
+#cont .tit{display:flex;align-items:center;gap:8px;font-weight:700}#cont .tit span:nth-child(2){flex:1}#cont .tit button,#cont .ult button,#cSitio button{height:38px;border-radius:10px;padding:0 14px;background:rgba(255,255,255,.14);font-weight:600}
+#cont .dot{width:12px;height:12px;border-radius:50%;background:var(--red);animation:pulse 1.2s infinite}
+#cont .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0;font-size:13px;color:var(--mut)}#cont .stats b{display:block;font-size:22px;color:var(--ink)}
+#cSitio{display:flex;align-items:center;gap:8px;min-height:38px;font-size:14px}#cSitio span{flex:1}#cSitio button{display:none}#cSitio.pino{color:var(--acc);font-weight:600}#cSitio.pino button{display:block;color:var(--ink)}#cSitio.mau{color:#ff8a75}
+#cont .nums{display:grid;grid-template-columns:1fr 1.6fr 1fr 1fr 1fr 1fr;gap:7px;margin:8px 0}#cont .nums button{height:62px;border-radius:14px;font-size:26px;font-weight:700;background:rgba(255,255,255,.16);padding:0;justify-content:center}#cont .nums .dois{background:var(--acc);color:#111;font-size:32px}#cont .nums button:active{transform:scale(.95)}#cont .nums button:disabled{opacity:.4}
+#cont .ult{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}#cont .ult span{flex:1}#cont .ult button:disabled{opacity:.35}
 #rec .tit{display:flex;align-items:center;gap:8px;font-weight:700}
 #rec .dot{width:12px;height:12px;border-radius:50%;background:var(--red);animation:pulse 1.2s infinite}
 #rec.pausa .dot{background:var(--mut);animation:none}
@@ -216,9 +224,18 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
   </div>
 </div>
 
+<div id="cont" role="region" aria-label="Contagem">
+  <div class="tit"><span class="dot"></span><span id="cTit">A contar</span><button id="cFim">Terminar</button></div>
+  <div class="stats"><div><b id="cZona">0</b><span id="cZonaL">na zona, hoje</span></div><div><b id="cMeu">0</b>marcadas por mim</div><div><b id="cAcc">—</b>precisão GPS</div></div>
+  <div id="cSitio"><span></span><button id="cUsaGps">Usar GPS</button></div>
+  <div class="nums"><button data-n="1">1</button><button data-n="2" class="dois">2</button><button data-n="3">3</button><button data-n="4">4</button><button data-n="5">5</button><button data-n="+" aria-label="Outro número">＋</button></div>
+  <div class="ult"><span id="cUlt">Toque no número de perdizes que viu.</span><button id="cDesf" disabled>Desfazer</button></div>
+</div>
+
 <div id="tools" class="bar">
   <div id="edInfo" data-m="ed"><i class="sw" id="edCor"></i><span id="edNome"></span><button class="ib" id="bEdFim" style="height:34px;min-width:auto;padding:0 12px;flex-direction:row;background:rgba(255,255,255,.14);font-size:13px">✓ Concluir</button></div>
   <button id="bGps" data-m="ver ed"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>GPS</button>
+  <button id="bContar" data-m="ver" style="display:none"><svg viewBox="0 0 24 24"><path d="M5 5v14M9.500 5v14M14 5v14M18.500 5v14M3 16L21 8"/></svg>Contagem</button>
   <button id="bNova" data-m="ver"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nova camada</button>
   <button id="bAdd" data-m="ver"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5zM2 13l10 5 10-5M2 18l10 5 10-5"/></svg>Adicionar camada</button>
   <button id="bPonto" data-m="ponto"><svg viewBox="0 0 24 24"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>Ponto no GPS</button>
@@ -245,7 +262,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">GISPer · versão de 20 dez 2026 (c)</p>
+      <p id="versao">GISPer · versão de 23 dez 2026 (a)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -511,6 +528,7 @@ function especieDe(p) {
 function estiloDe(c) {
   const n = c.info.nome, cor = cores[c.id];
   if (c.info.editavel && c.meta.origem_nome) { const b = estiloDe({id: c.id, info: {nome: c.meta.origem_nome, papel: c.info.papel}, meta: {}}); return Object.assign(b, {cor: c.meta.cor || b.cor, tipo: c.meta.tipo}); }
+  if (c.info.editavel && ehContagem(c.info)) return {cor: c.meta.cor || '#7CFC00', raio: p => 3 + Math.sqrt(+p.Perdizes || 1) * 1.6, tipo: 'ponto', leve: true};
   if (c.info.editavel) return {cor: c.meta.cor || '#ffb000', simbolo: c.meta.simbolo || 'circulo', rotulo: c.meta.rotulo, tipo: c.meta.tipo};
   if (c.info.papel === 'limite') return {cor: cor || '#ffffff', contorno: true, peso: 3};
   if (/^Zonas_dos_Guardas/i.test(n)) return {cor: cor || '#ffe08a', contorno: true, traco: '6 5', rotulo: 'nome'};
@@ -551,14 +569,14 @@ function desenhar(c) {
     },
     pointToLayer: (f, ll) => {
       const p = f.properties || {};
-      if (ed || e.simbolo === 'quadrado' || e.simbolo === 'losango') return L.marker(ll, {icon: iconeDiv(e.simbolo, e.corPonto ? e.corPonto(p) : e.cor, Math.round((ed && !c.meta.origem_nome ? 16 : 13) * mult)), opacity: op(x.opac) ?? 1});
+      if ((ed && !e.leve) || e.simbolo === 'quadrado' || e.simbolo === 'losango') return L.marker(ll, {icon: iconeDiv(e.simbolo, e.corPonto ? e.corPonto(p) : e.cor, Math.round((ed && !c.meta.origem_nome ? 16 : 13) * mult)), opacity: op(x.opac) ?? 1});
       return L.circleMarker(ll, {renderer: canvas, radius: (e.raio ? e.raio(p) : 5) * mult, color: '#000', weight: 1, opacity: op(x.opac) ?? 1, fillColor: e.corPonto ? e.corPonto(p) : e.cor, fillOpacity: op(x.opac) ?? .9});
     },
     onEachFeature: (f, l) => {
       l._cam = c; l._ft = f;
       l.bindPopup(() => popupHtml(c, f), {maxWidth: 300});
       // em modo de tocar/desenhar no mapa, um toque numa área preenchida conta como toque no mapa
-      l.on('click', ev => { if (tocarPonto || (rec && rec.modo === 'mapa')) { map.closePopup(); map.fire('click', {latlng: ev.latlng}); } });
+      l.on('click', ev => { if (tocarPonto || cont || (rec && rec.modo === 'mapa')) { map.closePopup(); map.fire('click', {latlng: ev.latlng}); } });
       const p = f.properties || {}, modo = modoRotulo(c, e, x);
       const txt = modo === 'camada' ? (c.meta.nome || nomeBonito(c.info)) : modo === 'elemento' ? p[e.rotulo || 'nome'] : null;
       if (txt != null && txt !== '') l.bindTooltip(esc(txt), {permanent: true, direction: 'center', className: 'rot'});
@@ -725,11 +743,12 @@ function itemMapa(i) {
 }
 function listaCamadas() {
   atualizarConta();
+  $('bContar').style.display = contAtiva() && pode.acrescentar() && (CONT_GUARDAS || (EU && EU.perfil === 'total')) ? '' : 'none';
   const ids = noMapa.filter(id => catalogo.some(i => i.id === id));
   $('lista').innerHTML = ids.length ? ids.slice().reverse().map(id => itemMapa(catalogo.find(i => i.id === id))).join('') : '<p class="msg">Nenhuma camada no mapa.</p>';
   const f = filtro.trim().toLowerCase();
   const grupos = {};
-  catalogo.forEach(i => { const g = grupoDe(i); if (f && !(nomeBonito(i) + ' ' + g).toLowerCase().includes(f)) return; (grupos[g] = grupos[g] || []).push(i); });
+  catalogo.forEach(i => { if (soTotal(i)) return; const g = grupoDe(i); if (f && !(nomeBonito(i) + ' ' + g).toLowerCase().includes(f)) return; (grupos[g] = grupos[g] || []).push(i); });
   const nomes = Object.keys(grupos).sort((a, b) => (ORDEM_GRUPOS.indexOf(a) + 99) % 99 - (ORDEM_GRUPOS.indexOf(b) + 99) % 99 || a.localeCompare(b));
   $('biblio').innerHTML = nomes.map(g => `<details data-g="${esc(g)}" ${abertos.has(g) || f ? 'open' : ''}><summary>${esc(g)} <small>${grupos[g].length}</small></summary>` +
     grupos[g].sort((a, b) => ordemNome(a).localeCompare(ordemNome(b))).map(i => {
@@ -1078,7 +1097,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '20 dez 2026 (c)';
+const VERSAO_APP = '23 dez 2026 (a)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1373,35 +1392,55 @@ let gpsId = null, pos = null, seguir = false, meMk = null, meCirc = null, wake =
 function ligarGps(cb) {
   if (!navigator.geolocation) { aviso('Sem GPS', 'Este navegador não dá a localização.'); return; }
   if (gpsId !== null) { cb && cb(); return; }
-  let primeiro = true;
+  gpsPrimeiro = true; gpsCb = cb || null; avisouAprox = false;
+  vigiarGps();
+  $('bGps').classList.add('on'); seguir = true;
+}
+let gpsPrimeiro = true, gpsCb = null, gpsUlt = 0, gpsIni = 0, avisouAprox = false;
+/* pede as posições ao telemóvel; pode chamar-se outra vez se o GPS parar (o telemóvel suspende-o com o ecrã apagado ou noutra app) */
+function vigiarGps() {
+  if (gpsId !== null) navigator.geolocation.clearWatch(gpsId);
+  gpsIni = Date.now();
   gpsId = navigator.geolocation.watchPosition(p => {
+    gpsUlt = Date.now(); const primeiro = gpsPrimeiro;
     pos = {lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, t: p.timestamp};
     const ll = [pos.lat, pos.lng];
     if (!meMk) { meMk = L.marker(ll, {icon: L.divIcon({className:'', html:'<div class="me"></div>', iconSize:[18,18], iconAnchor:[9,9]}), interactive:false, zIndexOffset:1000}).addTo(map); meCirc = L.circle(ll, {radius: pos.acc, color:'#1e88ff', weight:1, fillOpacity:.12, interactive:false}).addTo(map); }
     else { meMk.setLatLng(ll); meCirc.setLatLng(ll).setRadius(pos.acc); }
-    $('gpsinfo').style.display = 'block'; $('gpsinfo').textContent = `GPS ±${Math.round(pos.acc)} m`;
+    textoGps();
+    if (pos.acc > 500 && !avisouAprox) { avisouAprox = true; aviso('Localização aproximada', `O telemóvel só está a dar uma localização aproximada (±${fmtM(pos.acc)}). Nas definições do telemóvel, dê a este navegador a localização exata.`); }
     if (seguir || primeiro) map.setView(ll, primeiro ? Math.max(map.getZoom(), 17) : map.getZoom(), {animate: !primeiro});
-    if (primeiro) { primeiro = false; cb && cb(); }
+    if (primeiro) { gpsPrimeiro = false; const f = gpsCb; gpsCb = null; f && f(); }
     novaPosicao();
   }, err => {
     if (err.code === 1) { aviso('GPS', 'A localização está bloqueada. Autorize a localização para este site nas definições do navegador e volte a abrir a app.'); pararGps(); return; }
     $('gpsinfo').style.display = 'block'; $('gpsinfo').textContent = 'GPS sem sinal…';
   }, {enableHighAccuracy: true, maximumAge: 0});
-  $('bGps').classList.add('on'); seguir = true;
 }
+function textoGps() {
+  const el = $('gpsinfo'); el.style.display = 'block';
+  const parado = Math.round((Date.now() - gpsUlt) / 1000);
+  el.textContent = !gpsUlt || !pos ? 'À espera do GPS…' : parado > 20 ? `GPS sem novidades há ${parado} s` : `GPS ±${Math.round(pos.acc)} m` + (rec && rec.modo === 'auto' && !rec.pausa && pos.acc > MAX_ACC ? ' · fraco, não grava' : '');
+}
+setInterval(() => {
+  if (gpsId === null || document.visibilityState !== 'visible') return;
+  textoGps(); if (cont) painelCont();
+  if (Date.now() - Math.max(gpsUlt, gpsIni) > 15000) vigiarGps();
+}, 3000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && gpsId !== null) vigiarGps(); });
 function pararGps() {
   if (gpsId !== null) navigator.geolocation.clearWatch(gpsId);
-  gpsId = null; seguir = false; $('bGps').classList.remove('on'); $('gpsinfo').style.display = 'none';
+  gpsId = null; gpsUlt = 0; seguir = false; $('bGps').classList.remove('on'); $('gpsinfo').style.display = 'none';
   if (meMk) { map.removeLayer(meMk); map.removeLayer(meCirc); meMk = meCirc = null; }
 }
 map.on('dragstart', () => { if (seguir) { seguir = false; $('bGps').classList.remove('on'); $('bGps').classList.add('meio'); } });
 $('bGps').onclick = () => {
   if (gpsId === null) return ligarGps();
   if (!seguir) { seguir = true; $('bGps').classList.add('on'); if (pos) map.panTo([pos.lat, pos.lng]); return; }
-  if (!rec) pararGps();
+  if (!rec && !cont) pararGps();
 };
 async function manterEcra() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (e) {} }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && rec) manterEcra(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (rec || cont)) manterEcra(); });
 
 /* ---------- Ponto pelo GPS ---------- */
 $('bPonto').onclick = () => {
@@ -1457,6 +1496,7 @@ $('bMarcar').onclick = () => {
 };
 function juntar(p) { rec.pts.push([+p.lat.toFixed(7), +p.lng.toFixed(7), Math.round(p.acc)]); ls.set('gp_rec', rec); desenharRec(); }
 function novaPosicao() {
+  if (cont) posCont();
   if (!rec) return;
   $('sAcc').textContent = '±' + Math.round(pos.acc) + ' m';
   if (rec.modo !== 'auto' || rec.pausa || pos.acc > MAX_ACC) return;
@@ -1488,6 +1528,116 @@ $('bFim').onclick = () => {
   guardarNovo(geom, extra);
 };
 $('bCancRec').onclick = () => confirmar('Cancelar e deitar fora este percurso?', 'Deitar fora', fecharRec);
+/* ---------- Modo Contagem (janeiro e março) ----------
+   Um toque no número grava as perdizes no sítio do GPS, ou no sítio que se tocou no mapa. Funciona sem rede.
+   Enquanto se conta, grava-se também o percurso (a pessoa é avisada ao começar); no fim vai para a camada
+   "Percursos das contagens", que só aparece a quem tem Edição total. */
+const CONT_GUARDAS = false; // enquanto se ensaia, o botão só aparece a quem tem Edição total
+const RE_CONT = /^Contagem (?:de )?(Janeiro|Março) (?:de )?(\d{4})$/i, NOME_PERC = 'Percursos das contagens';
+const nomeC = i => String((carregadas[i.id] && carregadas[i.id].meta.nome) || (i.meta && i.meta.nome) || i.nome || '').trim();
+function ehContagem(i) { return !!i && i.editavel && RE_CONT.test(nomeC(i)); }
+function infoPercursos() { return catalogo.find(i => i.editavel && nomeC(i).toLowerCase() === NOME_PERC.toLowerCase()); }
+function soTotal(i) { return i.editavel && nomeC(i).toLowerCase() === NOME_PERC.toLowerCase() && !(EU && EU.perfil === 'total'); }
+function contAtiva() { // a contagem da época: desde um mês antes até mês e meio depois do início do mês
+  const h = Date.now(), D = 864e5; let m = null, md = 1e15;
+  catalogo.filter(ehContagem).forEach(i => { const x = nomeC(i).match(RE_CONT), t = new Date(+x[2], /^j/i.test(x[1]) ? 0 : 2, 1).getTime(); if (h > t - 31 * D && h < t + 62 * D && Math.abs(h - t) < md) { m = i; md = Math.abs(h - t); } });
+  return m;
+}
+let cont = ls.get('gp_cont', null), cPino = null, cZonas = null;
+const hojeC = () => agora().slice(0, 10);
+async function lerZonas() {
+  if (cZonas) return cZonas;
+  const i = catalogo.find(x => /^Zonas[_ ]dos[_ ]Guardas/i.test(x.nome)); let t = null;
+  if (i) { t = i.mod && cmod[i.id] >= i.mod ? lerCache(i.id) : null; if (!t) try { const r = await api('ler', {id: i.id}); t = r.conteudo; guardarCache(i.id, t, r.mod || i.mod); } catch (e) { t = lerCache(i.id); } }
+  if (t) try { cZonas = JSON.parse(t).features.filter(f => f.geometry).map(f => ({n: f.properties.nome, p: f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates})); } catch (e) {}
+  return cZonas;
+}
+function zonaEm(lat, lng) {
+  const dentro = a => { let d = false; for (let i = 0, j = a.length - 1; i < a.length; j = i++) if ((a[i][1] > lat) !== (a[j][1] > lat) && lng < (a[j][0] - a[i][0]) * (lat - a[i][1]) / (a[j][1] - a[i][1]) + a[i][0]) d = !d; return d; };
+  const z = (cZonas || []).find(z => z.p.some(p => dentro(p[0]) && !p.slice(1).some(dentro))); return z ? z.n : '';
+}
+$('bContar').onclick = () => {
+  const i = contAtiva(); if (!i) return;
+  abrirDlg(`<h2>${esc(nomeC(i))}</h2><p>Toque no número de perdizes que viu. Fica marcado onde está, pelo GPS. Se as perdizes estiverem noutro sítio, toque primeiro no mapa e depois no número.</p>
+    <p class="msg">O percurso fica gravado até tocar em Terminar. O ecrã não se apaga sozinho; se o apagar, a app continua quando o voltar a ligar.</p>
+    <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Começar a contar</button></div>`,
+    () => { cont = {cam: i.id, dia: hojeC(), inicio: agora(), pts: [], meus: [], n: 0}; ls.set('gp_cont', cont); abrirCont(); });
+};
+async function abrirCont() {
+  document.body.classList.add('contar'); map.closePopup(); fecharPainel(); ligarGps(); seguir = true; manterEcra(); painelCont();
+  if (!noMapa.includes(cont.cam)) await porNoMapa(cont.cam);
+  await lerZonas(); if (cont) painelCont();
+}
+function posCont() {
+  painelCont();
+  if (pos.acc > 25) return;
+  const u = cont.pts[cont.pts.length - 1];
+  if (!u || distM(u, [pos.lat, pos.lng]) >= Math.max(6, pos.acc / 2)) { cont.pts.push([+pos.lat.toFixed(6), +pos.lng.toFixed(6), Math.round(pos.acc)]); ls.set('gp_cont', cont); }
+}
+const sitioCont = () => cPino ? {lat: cPino.getLatLng().lat, lng: cPino.getLatLng().lng, metodo: 'mapa'} : pos && gpsUlt && Date.now() - gpsUlt < 20000 && pos.acc <= 50 ? {lat: pos.lat, lng: pos.lng, acc: pos.acc, metodo: 'gps'} : null;
+function painelCont() {
+  if (!cont) return;
+  const s = sitioCont(), z = s ? zonaEm(s.lat, s.lng) : '', c = carregadas[cont.cam], h = hojeC();
+  const soma = c ? c.fc.features.reduce((t, f) => t + (z && f.properties.zona === z && String(f.properties.criado || '').slice(0, 10) === h ? +f.properties.Perdizes || 0 : 0), 0) : 0;
+  $('cTit').textContent = 'A contar' + (z ? ' · ' + z : s && cZonas ? ' · fora das zonas' : '');
+  $('cZona').textContent = soma; $('cZonaL').textContent = 'na zona, hoje'; $('cMeu').textContent = cont.n;
+  $('cAcc').textContent = pos && gpsUlt ? '±' + Math.round(pos.acc) + ' m' : '—';
+  $('cSitio').className = cPino ? 'pino' : s ? '' : 'mau';
+  $('cSitio').firstElementChild.textContent = cPino ? 'Sítio escolhido no mapa' : s ? 'Marca onde está. Ou toque no mapa.' : 'GPS fraco: toque no mapa no sítio das perdizes.';
+  document.querySelectorAll('#cont .nums button').forEach(b => b.disabled = !s);
+}
+let cUltT = 0;
+function gravarCont(n) {
+  const s = sitioCont(); if (!cont || !s || !(n > 0) || Date.now() - cUltT < 350) return; cUltT = Date.now();
+  const info = catalogo.find(i => i.id === cont.cam); if (!info) { aviso('Sem contagem', 'A camada desta contagem já não existe.'); return; }
+  const f = {type: 'Feature', geometry: {type: 'Point', coordinates: [+s.lng.toFixed(7), +s.lat.toFixed(7)]}, properties: {_id: uid(), nome: '', Perdizes: n, zona: zonaEm(s.lat, s.lng), criado: agora(), metodo: s.metodo, criado_por: EU && EU.id, criado_por_nome: EU && EU.nome}};
+  if (s.acc != null) f.properties.precisao = Math.round(s.acc) + ' m';
+  cont.meus.push([f.properties._id, n]); cont.n += n; ls.set('gp_cont', cont);
+  if (cPino) { map.removeLayer(cPino); cPino = null; }
+  try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
+  juntarA(cont.cam, f).then(painelCont);
+  $('cUlt').innerHTML = `<b style="color:var(--ink)">✓ ${n} ${n === 1 ? 'perdiz' : 'perdizes'}</b> às ${f.properties.criado.slice(11, 16)}`; $('cDesf').disabled = false; painelCont();
+}
+$('cont').addEventListener('click', e => {
+  const b = e.target.closest('[data-n]'); if (!b || b.disabled) return;
+  if (b.dataset.n !== '+') { gravarCont(+b.dataset.n); return; }
+  abrirDlg(`<h2>Quantas perdizes?</h2><input id="f_q" name="q" type="number" inputmode="numeric" min="1" max="200" autocomplete="off"><div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Marcar</button></div>`,
+    (v, fd) => { const n = parseInt(fd.get('q'), 10); if (!(n > 0 && n <= 200)) return false; setTimeout(() => gravarCont(n), 50); });
+  setTimeout(() => $('f_q') && $('f_q').focus(), 60);
+});
+$('cUsaGps').onclick = () => { if (cPino) map.removeLayer(cPino); cPino = null; painelCont(); };
+$('cDesf').onclick = () => {
+  const u = cont.meus.pop(); if (!u) return; cont.n -= u[1]; ls.set('gp_cont', cont);
+  const c = carregadas[cont.cam], f = c && c.fc.features.find(x => x.properties._id === u[0]); if (f) apagarFt(c, f);
+  $('cUlt').textContent = `Desfeito: ${u[1]} ${u[1] === 1 ? 'perdiz' : 'perdizes'}.`; $('cDesf').disabled = !cont.meus.length; painelCont();
+};
+map.on('click', e => {
+  if (!cont || (dlg && dlg.open)) return;
+  if (cPino) cPino.setLatLng(e.latlng); else cPino = L.marker(e.latlng, {icon: iconeDiv('losango', '#ffd400', 22), zIndexOffset: 2000, interactive: false}).addTo(map);
+  painelCont();
+});
+$('cFim').onclick = () => abrirDlg(`<h2>Terminar a contagem?</h2><p>Marcou <b>${cont.n}</b> perdizes em ${cont.meus.length} sítios.${fila.length ? ' O que ainda não foi enviado segue quando houver rede.' : ''}</p><div class="dlgb"><button value="cancel">Continuar a contar</button><button value="ok" class="pri">Terminar</button></div>`, () => fecharCont());
+function fecharCont() {
+  const k = cont; cont = null; ls.set('gp_cont', null); if (cPino) map.removeLayer(cPino); cPino = null;
+  document.body.classList.remove('contar'); if (wake) { wake.release().catch(() => {}); wake = null; } pararGps(); $('cUlt').textContent = 'Toque no número de perdizes que viu.'; $('cDesf').disabled = true;
+  enviarPercurso(k); listaCamadas(); if (k.n) toast(`Contagem terminada: ${k.n} perdizes.`);
+}
+function enviarPercurso(k) { // vai direto para a fila; a camada não precisa de estar no mapa deste telemóvel
+  if (!k || k.pts.length < 2) return;
+  const i = infoPercursos(), zs = {}; k.pts.forEach(p => { const z = zonaEm(p[0], p[1]); if (z) zs[z] = (zs[z] || 0) + 1; });
+  const pend = ls.get('gp_percursos', []); if (!i) { pend.push(k); ls.set('gp_percursos', pend); return; }
+  const f = {type: 'Feature', geometry: {type: 'LineString', coordinates: k.pts.map(p => [p[1], p[0]])}, properties: {_id: uid(), nome: `${EU ? EU.nome : ''} · ${k.dia}`, zona: Object.keys(zs).sort((a, b) => zs[b] - zs[a])[0] || '', perdizes: k.n, sitios: k.meus.length, inicio: k.inicio, criado: agora(), metodo: 'gps', criado_por: EU && EU.id, criado_por_nome: EU && EU.nome}};
+  const c = carregadas[i.id]; if (c) { c.fc.features.push(f); desenhar(c); enfileirar(c, {up: [f]}); return; }
+  let it = fila.find(x => x.id === i.id && !x.env); if (!it) { it = {id: i.id, up: [], del: [], meta: null}; fila.push(it); }
+  it.up.push(f); guardarFila(); enviar();
+}
+function retomarCont() { // ao abrir a app
+  const pend = ls.get('gp_percursos', []); if (pend.length && infoPercursos()) { ls.set('gp_percursos', []); lerZonas().then(() => pend.forEach(enviarPercurso)); }
+  if (!cont) return;
+  if (cont.dia !== hojeC() || !catalogo.some(i => i.id === cont.cam)) { const k = cont; cont = null; ls.set('gp_cont', null); lerZonas().then(() => enviarPercurso(k)); return; } // ficou por terminar noutro dia
+  $('cDesf').disabled = !cont.meus.length; abrirCont(); toast('A contagem continua.');
+}
+
 /* tocar no mapa: pontos e vértices sem GPS */
 let tocarPonto = false;
 function fimTocar() { tocarPonto = false; $('dica').style.display = 'none'; $('bTocar').classList.remove('on'); document.body.classList.remove('tocar'); }
@@ -1576,6 +1726,7 @@ async function arrancar() {
     centrar();
   }
   const at = ls.get('gp_ativa', null); if (at) await porAtiva(at); else barra();
+  retomarCont();
   if (rec) { abrirPainelRec(); if (rec.modo !== 'mapa') ligarGps(); aviso('Percurso retomado', `Havia um percurso a meio com ${rec.pts.length} pontos. Continua a gravar a partir daqui.`); }
 }
 arrancar();

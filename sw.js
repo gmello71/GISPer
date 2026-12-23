@@ -1,5 +1,5 @@
 // GISPer — guarda a app no telemóvel para abrir sem rede.
-const VERSAO = 'gisper-2026-12-17a';
+const VERSAO = 'gisper-2026-12-23a';
 const ESSENCIAL = [
   './', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
