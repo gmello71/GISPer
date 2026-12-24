@@ -524,7 +524,8 @@ function nomeBonito(i) {
 const ordemNome = i => { const y = (i.nome.match(/(\d{4})/) || [])[1]; return (y ? String(9999 - y) : 'Z') + nomeBonito(i); };
 
 /* Estilo de cada camada: tirado do nome do ficheiro (camadas da biblioteca) ou da camada (as minhas). */
-function hashCor(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return `hsl(${h % 360},70%,55%)`; }
+function hashNum(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
+function hashCor(s) { return `hsl(${hashNum(s) % 360},70%,55%)`; }
 const ESP_COR = {Raposa:'#ff5a1f', 'Saca-rabos':'#b07a3c', Gato:'#2f7bff'};
 function especieDe(p) {
   if (p.especie) return p.especie;
@@ -533,14 +534,53 @@ function especieDe(p) {
   if (+p.Gato || +p.Gatos) return 'Gato';
   return '';
 }
+/* Camadas do mesmo tipo (pontos, linhas ou polígonos) têm cores diferentes entre si: quem não tem cor escolhida por uma pessoa
+   fica com a cor habitual, ou com a primeira da lista que ainda não esteja no mapa. A cor dada guarda-se, para não mudar de cada vez. */
+const PALETA = ['#ff4fd8', '#00e5ff', '#ffe119', '#4d7cff', '#ff5a1f', '#b6ff3c', '#b44dff', '#00c48c', '#ffb3c7', '#e6194b', '#ffa31a', '#8fffd0', '#c08040', '#c9a2ff', '#1fa84a', '#ffd8a8', '#d10093', '#a8d8ff', '#9a9f00', '#3a3ad0'];
+let autoCor = ls.get('gp_autocor', {});
+const rgb = h => /^#[0-9a-f]{6}$/i.test(h || '') ? [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)) : null;
+const longeCor = (a, b) => { a = rgb(a); b = rgb(b); return a && b ? Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) : 999; };
+const nomeOrig = c => c.meta.origem_nome || c.info.nome;
+const ehBatida = c => /^Batida/i.test(nomeOrig(c)) || !!(c.info.editavel && c.meta.tipo === 'poligono' && /^Batidas/i.test(c.meta.categoria || ''));
+const corVista = c => c._auto || (/^Contagem_\d{4}_07/i.test(nomeOrig(c)) ? '#ff9800' : estiloDe(c).cor);
+function corEscolhida(c) { // cor posta por uma pessoa (e não a que a app dá a todas)
+  if (cores[c.id]) return true;
+  if (!c.info.editavel || !c.meta.cor || c.meta.cor === '#ffb000') return false;
+  return !c.meta.origem_nome || c.meta.cor !== estiloDe({id: c.id, info: {nome: c.meta.origem_nome, papel: c.info.papel}, meta: {}}).cor;
+}
+function corAutomatica(c) {
+  c._auto = null;
+  if (corEscolhida(c) || c.info.papel === 'limite' || /^(Solos|declives|Batidas_Todas)|Predadores/i.test(nomeOrig(c))) return;
+  const usadas = Object.values(carregadas).filter(o => o !== c && o.visivel && noMapa.includes(o.id) && o.grupo && o.info.papel !== 'limite' && o.meta.tipo === c.meta.tipo && !/^(Solos|declives|Batidas_Todas)|Predadores/i.test(nomeOrig(o))).map(corVista);
+  if (c.info.editavel && ehContagem(c.info)) usadas.push('#4fc3f7', '#ff9800'); // cores das rolas e dos juvenis
+  const livre = x => usadas.every(u => longeCor(u, x) > 85), base = corVista(c), pior = x => Math.min(...usadas.map(u => longeCor(u, x)));
+  const cor = [autoCor[c.id], base, ...PALETA].find(x => x && livre(x)) || PALETA.slice().sort((a, b) => pior(b) - pior(a))[0];
+  c._auto = cor === base ? null : cor;
+  if (autoCor[c.id] !== cor) { autoCor[c.id] = cor; ls.set('gp_autocor', autoCor); }
+}
+/* "Todas as batidas": cada batida com a sua cor, sem repetir nas que se tocam */
+const coresBat = new WeakMap();
+function corBatida(fc, p) {
+  let m = coresBat.get(fc);
+  if (!m || !m.has(p)) {
+    m = new Map(); coresBat.set(fc, m); const postas = [], uso = {};
+    fc.features.forEach(f => {
+      const b = L.geoJSON(f).getBounds(), viz = new Set(postas.filter(q => q.b.isValid() && b.isValid() && q.b.intersects(b)).map(q => q.cor));
+      const cor = PALETA.slice().sort((x, y) => viz.has(x) - viz.has(y) || (uso[x] || 0) - (uso[y] || 0))[0];
+      uso[cor] = (uso[cor] || 0) + 1; postas.push({b, cor}); m.set(f.properties, cor);
+    });
+  }
+  return m.get(p) || PALETA[0];
+}
 function estiloDe(c) {
-  const n = c.info.nome, cor = cores[c.id];
-  if (c.info.editavel && c.meta.origem_nome) { const b = estiloDe({id: c.id, info: {nome: c.meta.origem_nome, papel: c.info.papel}, meta: {}}); return Object.assign(b, {cor: c.meta.cor || b.cor, tipo: c.meta.tipo}); }
-  if (c.info.editavel && ehContagem(c.info)) return {cor: c.meta.cor || '#7CFC00', raio: p => 3 + Math.sqrt(nAves(p) || 1) * 1.6, corPonto: p => p.Especie === 'Rola' ? '#4fc3f7' : +p.Juvenis > 0 ? '#ff9800' : c.meta.cor || '#7CFC00', tipo: 'ponto', leve: true};
-  if (c.info.editavel) return {cor: c.meta.cor || '#ffb000', simbolo: c.meta.simbolo || 'circulo', rotulo: c.meta.rotulo, tipo: c.meta.tipo};
+  const n = c.info.nome, cor = cores[c.id] || c._auto;
+  if (c.info.editavel && c.meta.origem_nome) { const b = estiloDe({id: c.id, _auto: c._auto, fc: c.fc, info: {nome: c.meta.origem_nome, papel: c.info.papel}, meta: {}}); if (b.varias && c.fc && corEscolhida(c)) { delete b.corPol; delete b.varias; } return Object.assign(b, {cor: c._auto || c.meta.cor || b.cor, tipo: c.meta.tipo}); }
+  if (c.info.editavel && ehContagem(c.info)) return {cor: c._auto || c.meta.cor || '#7CFC00', raio: p => 3 + Math.sqrt(nAves(p) || 1) * 1.6, corPonto: p => p.Especie === 'Rola' ? '#4fc3f7' : +p.Juvenis > 0 ? '#ff9800' : c._auto || c.meta.cor || '#7CFC00', tipo: 'ponto', leve: true};
+  if (c.info.editavel) return {cor: c._auto || c.meta.cor || '#ffb000', encher: ehBatida(c) ? .4 : null, simbolo: c.meta.simbolo || 'circulo', rotulo: c.meta.rotulo, tipo: c.meta.tipo};
   if (c.info.papel === 'limite') return {cor: cor || '#ffffff', contorno: true, peso: 3};
   if (/^Zonas_dos_Guardas/i.test(n)) return {cor: cor || '#ffe08a', contorno: true, traco: '6 5', rotulo: 'nome'};
-  if (/^Batida/i.test(n)) return {cor: cor || '#ff4fd8', contorno: true, rotulo: 'nome'};
+  if (/^Batidas_Todas/i.test(n)) return {cor: cor || '#ff4fd8', encher: .4, peso: 2, rotulo: 'nome', varias: !cor, corPol: cor || !c.fc ? null : p => corBatida(c.fc, p)};
+  if (/^Batida/i.test(n)) return {cor: cor || '#ff4fd8', encher: .4, peso: 2, rotulo: 'nome'};
   if (/^Contagem_\d{4}_03/i.test(n)) return {cor: cor || '#7CFC00', raio: p => 3 + Math.sqrt(+p.Total || 1) * 1.6};
   if (/^Contagem_\d{4}_07/i.test(n)) return {cor: cor || '#ffffff', corPonto: p => (+p.Juvenis > 0 ? (cor || '#ff9800') : '#ffffff'), raio: p => 3 + Math.sqrt(+p.Total || 1) * 1.6};
   if (/^Sementeira/i.test(n)) return {cor: cor || '#5cd65c', encher: .35};
@@ -555,7 +595,7 @@ function estiloDe(c) {
   if (/^Caixas/i.test(n)) return {cor: cor || '#111111', simbolo: 'quadrado'};
   if (/^Collarum/i.test(n)) return {cor: cor || '#f2c200', simbolo: 'losango'};
   if (/Predadores/i.test(n)) return {cor: cor || '#ff5a1f', corPonto: p => ESP_COR[especieDe(p)] || '#ff5a1f', raio: () => 6};
-  return {cor: cor || hashCor(n), encher: .3};
+  return {cor: cor || PALETA[hashNum(n) % PALETA.length], encher: .3};
 }
 function iconeDiv(simb, cor, s) {
   if (simb === 'quadrado') return L.divIcon({className:'', html:`<span class="mk" style="width:${s}px;height:${s}px;background:${cor}"></span>`, iconSize:[s,s], iconAnchor:[s/2,s/2]});
@@ -564,6 +604,7 @@ function iconeDiv(simb, cor, s) {
 }
 function desenhar(c) {
   if (c.grupo) map.removeLayer(c.grupo);
+  corAutomatica(c);
   const e = estiloDe(c), ed = c.info.editavel, x = estiloExtra(c);
   const op = v => v == null ? null : Math.max(0, Math.min(1, +v));
   const mult = x.tamanho ? +x.tamanho : 1; // multiplicador do tamanho dos pontos
@@ -572,7 +613,7 @@ function desenhar(c) {
       const p = f.properties || {}, corP = e.corPol ? e.corPol(p) : e.cor;
       if (f.geometry && /Line/.test(f.geometry.type)) return {color: e.cor, weight: x.peso != null ? +x.peso : 4, opacity: op(x.opacLinha) ?? .95, dashArray: e.traco || null};
       const encher = x.encher != null ? !!x.encher : !e.contorno;
-      return {color: corP, weight: x.peso != null ? +x.peso : (e.contorno ? (e.peso || 2) : 1.5), opacity: op(x.opacLinha) ?? 1, dashArray: e.traco || null,
+      return {color: corP, weight: x.peso != null ? +x.peso : (e.peso || (e.contorno ? 2 : 1.5)), opacity: op(x.opacLinha) ?? 1, dashArray: e.traco || null,
         fill: encher, fillColor: corP, fillOpacity: op(x.opac) ?? (e.encher != null ? e.encher : .25)};
     },
     pointToLayer: (f, ll) => {
@@ -590,7 +631,8 @@ function desenhar(c) {
       if (txt != null && txt !== '') l.bindTooltip(esc(txt), {permanent: true, direction: 'center', className: 'rot'});
     }
   });
-  if (c.visivel) c.grupo.addTo(map);
+  c.grupo._deCamada = c;
+  if (c.visivel && noMapa.includes(c.id)) c.grupo.addTo(map); // pode ter sido tirada enquanto abria
   empilhar();
   legenda();
 }
@@ -600,6 +642,10 @@ function modoRotulo(c, e, x) { // 'nada' | 'camada' | 'elemento'
   if (x.rotulo === true) return 'elemento';
   if (!e.rotulo) return 'nada';
   return c.info.editavel && c.fc.features.length === 1 ? 'camada' : 'elemento'; // batida com um só polígono: mostra o nome da camada
+}
+function varrer() { // no mapa só pode estar o que está na lista "No mapa"
+  const fora = []; map.eachLayer(l => { const c = l._deCamada; if (c && !(noMapa.includes(c.id) && carregadas[c.id] === c && c.grupo === l)) fora.push(l); });
+  fora.forEach(l => map.removeLayer(l));
 }
 function empilhar() { // a ordem da lista "No mapa" (de cima para baixo) é a ordem no mapa
   noMapa.forEach((id, k) => {
@@ -643,8 +689,12 @@ function perto(g) {
 let cmod = ls.get('gp_cmod', {}); // data (mod) da versão guardada de cada camada
 function guardarCache(id, txt, mod) { try { localStorage.setItem('gp_c_' + id, txt); if (mod) { cmod[id] = mod; ls.set('gp_cmod', cmod); } } catch (e) { try { localStorage.removeItem('gp_c_' + id); delete cmod[id]; ls.set('gp_cmod', cmod); } catch (e2) {} } }
 function lerCache(id) { try { return localStorage.getItem('gp_c_' + id); } catch (e) { return null; } }
-async function carregarCamada(info, soCache) {
-  if (carregadas[info.id]) return carregadas[info.id];
+const aLerCam = {}; // dois pedidos da mesma camada ao mesmo tempo dão uma só
+function carregarCamada(info, soCache) {
+  if (carregadas[info.id]) return Promise.resolve(carregadas[info.id]);
+  return aLerCam[info.id] = aLerCam[info.id] || lerCamada(info, soCache).finally(() => { delete aLerCam[info.id]; });
+}
+async function lerCamada(info, soCache) {
   let txt = null;
   // se a versão guardada neste aparelho é a mesma da Drive (ou se estamos a abrir depressa), não vai à rede
   if (soCache || (info.mod && cmod[info.id] === info.mod)) txt = lerCache(info.id);
@@ -669,7 +719,9 @@ async function porNoMapa(id, zoom, soCache) {
   if (!noMapa.includes(id)) { noMapa.push(id); ls.set('gp_mapa', noMapa); }
   aCarregar.add(id); listaCamadas();
   try {
-    const c = await carregarCamada(info, soCache); c.visivel = true; desenhar(c);
+    const c = await carregarCamada(info, soCache);
+    if (!noMapa.includes(id)) { c.visivel = false; if (!info.editavel) delete carregadas[id]; aCarregar.delete(id); listaCamadas(); return; } // tirada enquanto abria
+    c.visivel = true; desenhar(c);
     if (zoom && c.fc.features.length) map.fitBounds(c.grupo.getBounds(), Object.assign({maxZoom: 18}, MARGEM));
   } catch (e) {
     noMapa = noMapa.filter(x => x !== id); ls.set('gp_mapa', noMapa);
@@ -693,6 +745,7 @@ function simboloLeg(tipo, e, cor) {
   cor = esc(cor || e.cor);
   if (e.contorno) return `<svg class="sy" viewBox="0 0 16 12"><rect x="1.5" y="1.5" width="13" height="9" fill="none" stroke="${cor}" stroke-width="2" ${e.traco ? 'stroke-dasharray="3 2"' : ''}/></svg>`;
   if (tipo === 'linha') return `<svg class="sy" viewBox="0 0 16 12"><path d="M1 9 6 4l4 4 5-6" fill="none" stroke="${cor}" stroke-width="2.5"/></svg>`;
+  if (tipo === 'poligono' && e.varias) return '<svg class="sy" viewBox="0 0 16 12">' + PALETA.slice(0, 4).map((x, k) => `<rect x="${1 + k % 2 * 7}" y="${1 + (k >> 1) * 5}" width="7" height="5" fill="${x}" fill-opacity=".7"/>`).join('') + '</svg>';
   if (tipo === 'poligono') return `<svg class="sy" viewBox="0 0 16 12"><rect x="1" y="1" width="14" height="10" fill="${cor}" fill-opacity="${e.encher != null ? Math.max(e.encher, .35) : .35}" stroke="${cor}" stroke-width="1.5"/></svg>`;
   if (e.simbolo === 'quadrado') return `<svg class="sy" viewBox="0 0 16 12"><rect x="3" y="1" width="10" height="10" fill="${cor}" stroke="#fff" stroke-width=".8"/></svg>`;
   if (e.simbolo === 'losango') return `<svg class="sy" viewBox="0 0 16 12"><path d="M8 .5 13.5 6 8 11.5 2.5 6z" fill="${cor}" stroke="#000" stroke-width=".8"/></svg>`;
@@ -705,7 +758,7 @@ function subLeg(c, e) {
     Object.keys(ESP_COR).forEach(k => { if (vistos.has(k)) out.push([k, ESP_COR[k]]); });
     if ([...vistos].some(k => !ESP_COR[k])) out.push(['Outra ou sem espécie', e.cor]);
   } else if (/^Contagem_\d{4}_07/i.test(n)) {
-    out.push(['Com juvenis', cores[c.id] || '#ff9800'], ['Sem juvenis', '#ffffff']);
+    out.push(['Com juvenis', cores[c.id] || c._auto || '#ff9800'], ['Sem juvenis', '#ffffff']);
   } else if (/^declives/i.test(n)) {
     ['#2e7d32', '#9ccc65', '#ffee58', '#ffa726', '#e53935'].forEach((cr, k) => out.push(['Classe ' + (k + 1), cr]));
   }
@@ -741,7 +794,7 @@ function itemMapa(i) {
   const n = c ? c.fc.features.length : null;
   return `<div class="cam" data-id="${esc(i.id)}">
     <span class="ord"><button data-a="sobe" aria-label="Pôr por cima">▲</button><button data-a="desce" aria-label="Pôr por baixo">▼</button></span>
-    <span class="sw" style="background:${esc(e.cor)}"></span>
+    <span class="sw" style="background:${e.varias ? `conic-gradient(${PALETA.slice(0, 6).join(',')})` : esc(e.cor)}"></span>
     <span class="nm">${esc(nomeBonito(i))}<small>${a ? 'a abrir…' : n != null ? n + ' elementos' : ''}${i.editavel ? ' · editável' : ''}${String(i.id).startsWith('tmp:') ? ' · por enviar' : ''}</small></span>
     <button data-a="tab" aria-label="Tabela de dados"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11"/></svg></button>
     <button data-a="zoom" aria-label="Ver no mapa"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></button>
@@ -750,6 +803,7 @@ function itemMapa(i) {
     <button data-a="tirar" aria-label="Tirar do mapa">✕</button></div>`;
 }
 function listaCamadas() {
+  varrer();
   atualizarConta();
   $('bContar').lastChild.textContent = EU && EU.perfil !== 'total' ? 'Começar contagem' : 'Contagem';
   $('bContar').style.display = EU && (EU.perfil === 'total' || (pode.acrescentar() && contagens().length)) ? '' : 'none';
@@ -907,6 +961,9 @@ async function carregar(rapido) {
   if (!noMapa) { const lim = catalogo.find(i => i.papel === 'limite'); if (catalogo.length) { noMapa = lim ? [lim.id] : []; ls.set('gp_mapa', noMapa); } else noMapa = []; }
   noMapa = trocarPorCopias(noMapa); ls.set('gp_mapa', noMapa);
   noMapa = noMapa.filter(id => catalogo.some(i => i.id === id));
+  if (!ls.get('gp_mig_bat', 0) && catalogo.length) { // antes não eram preenchidas: mexer noutra opção gravava "sem preenchimento"
+    catalogo.forEach(i => { const e = estilos[i.id]; if (e && e.encher === false && /^Batida/i.test((i.meta && i.meta.origem_nome) || i.nome)) { delete e.encher; delete e.opac; } }); ls.set('gp_estilos', estilos); ls.set('gp_mig_bat', 1);
+  }
   listaCamadas();
   $('loading').style.display = 'none';
   await Promise.all(noMapa.map(id => porNoMapa(id, false, rapido)));
@@ -1108,7 +1165,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '24 dez 2026 (a)';
+const VERSAO_APP = '24 dez 2026 (b)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1291,10 +1348,10 @@ function configCamada(c) {
       if (ed) {
         const nn = String(fd.get('nome') || '').trim();
         if (nn && nomeRepetido(nn, c.id)) { $('nomeErr').textContent = 'Já existe uma camada com esse nome. Escolha outro.'; $('f_nome').focus(); return false; }
-        c.meta.nome = nn || c.meta.nome; c.meta.cor = fd.get('cor'); c.meta.campos = lerEditorCampos(); { const cat = lerCategoria(fd); c.meta.categoria = cat === 'As minhas camadas' ? '' : cat; } if (novoEst) c.meta.estilo = novoEst; c.info.meta = c.meta;
+        c.meta.nome = nn || c.meta.nome; if (fd.get('cor') !== corHex) c.meta.cor = fd.get('cor'); c.meta.campos = lerEditorCampos(); { const cat = lerCategoria(fd); c.meta.categoria = cat === 'As minhas camadas' ? '' : cat; } if (novoEst) c.meta.estilo = novoEst; c.info.meta = c.meta;
         if (novoEst && estilos[c.id]) { delete estilos[c.id]; ls.set('gp_estilos', estilos); }
         enfileirar(c, {meta: true});
-      } else { cores[c.id] = fd.get('cor'); ls.set('gp_cores', cores); if (novoEst) { estilos[c.id] = novoEst; ls.set('gp_estilos', estilos); } }
+      } else { if (fd.get('cor') !== corHex) { cores[c.id] = fd.get('cor'); ls.set('gp_cores', cores); } if (novoEst) { estilos[c.id] = novoEst; ls.set('gp_estilos', estilos); } }
       desenhar(c); listaCamadas();
     }, () => { if (c._previa) { delete c._previa; desenhar(c); } });
   dlg.addEventListener('close', () => { if (c._previa) { delete c._previa; desenhar(c); } }, {once: true});
@@ -1314,7 +1371,7 @@ function controlosEstilo(c) {
     h += sl('es_opl', 'Opacidade da linha', 10, 100, 5, pct(x.opacLinha ?? .95), ' %');
   } else {
     const encher = x.encher != null ? !!x.encher : !e.contorno;
-    h += sl('es_peso', 'Grossura do contorno', 0, 10, 0.5, x.peso ?? (e.contorno ? (e.peso || 2) : 1.5), ' px');
+    h += sl('es_peso', 'Grossura do contorno', 0, 10, 0.5, x.peso ?? (e.peso || (e.contorno ? 2 : 1.5)), ' px');
     h += sl('es_opl', 'Opacidade do contorno', 10, 100, 5, pct(x.opacLinha ?? 1), ' %');
     h += `<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="es_enc" type="checkbox" ${encher ? 'checked' : ''} style="width:22px;height:22px"> Preencher com cor</label>`;
     h += `<div id="es_opbox" style="display:${encher ? 'block' : 'none'}">` + sl('es_op', 'Opacidade do preenchimento', 0, 100, 5, pct(x.opac ?? (e.encher != null ? e.encher : .25)), ' %') + '</div>';
