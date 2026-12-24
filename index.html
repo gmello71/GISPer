@@ -538,8 +538,34 @@ function especieDe(p) {
    fica com a cor habitual, ou com a primeira da lista que ainda não esteja no mapa. A cor dada guarda-se, para não mudar de cada vez. */
 const PALETA = ['#ff4fd8', '#00e5ff', '#ffe119', '#4d7cff', '#ff5a1f', '#b6ff3c', '#b44dff', '#00c48c', '#ffb3c7', '#e6194b', '#ffa31a', '#8fffd0', '#c08040', '#c9a2ff', '#1fa84a', '#ffd8a8', '#d10093', '#a8d8ff', '#9a9f00', '#3a3ad0'];
 let autoCor = ls.get('gp_autocor', {});
-const rgb = h => /^#[0-9a-f]{6}$/i.test(h || '') ? [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)) : null;
-const longeCor = (a, b) => { a = rgb(a); b = rgb(b); return a && b ? Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) : 999; };
+/* Centenas de cores: 36 tons, cada um em várias claridades e intensidades. As diferenças medem-se como o olho as vê (escala OKLab). */
+const olho = h => { // cor '#rrggbb' -> posição na escala do olho
+  if (!/^#[0-9a-f]{6}$/i.test(h || '')) return null;
+  const [r, g, b] = [1, 3, 5].map(k => { const v = parseInt(h.slice(k, k + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+  const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), q = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+  return [.2104542553 * l + .793617785 * m - .0040720468 * q, 1.9779984951 * l - 2.428592205 * m + .4505937099 * q, .0259040371 * l + .7827717662 * m - .808675766 * q];
+};
+const difOlho = (a, b) => a && b ? Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) : 9;
+const TODAS_CORES = (() => {
+  const out = new Set();
+  for (const [L0, C0] of [[.7, .3], [.85, .3], [.6, .3], [.78, .13], [.67, .11], [.92, .08], [.75, .2], [.56, .3]]) for (let t = 0; t < 36; t++) {
+    for (let C = C0; C > .05; C -= .01) { // a mais viva que o ecrã consegue mostrar
+      const a = C * Math.cos(t * Math.PI / 18), b = C * Math.sin(t * Math.PI / 18);
+      const l = (L0 + .3963377774 * a + .2158037573 * b) ** 3, m = (L0 - .1055613458 * a - .0638541728 * b) ** 3, q = (L0 - .0894841775 * a - 1.291485548 * b) ** 3;
+      const v = [4.0767416621 * l - 3.3077115913 * m + .2309699292 * q, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * q, -.0041960863 * l - .7034186147 * m + 1.707614701 * q];
+      if (v.some(x => x < -.001 || x > 1.001)) continue;
+      out.add('#' + v.map(x => Math.round(255 * (x <= .0031308 ? 12.92 * Math.max(0, x) : 1.055 * Math.min(1, x) ** (1 / 2.4) - .055)).toString(16).padStart(2, '0')).join('')); break;
+    }
+  }
+  const chao = ['#3f4a30', '#6b5f45'].map(olho); // verdes e castanhos do satélite: cores próximas destes não se viam
+  return [...out].map(h => ({h, o: olho(h)})).filter(x => chao.every(q => difOlho(q, x.o) > .19));
+})();
+const longeCor = (a, b) => difOlho(olho(a), olho(b)); // 0 = iguais; abaixo de 0,1 já se confundem no mapa
+function afastamento(a, b) { // km entre duas zonas do mapa (0 = tocam-se ou sobrepõem-se)
+  if (!a || !b || !a.isValid() || !b.isValid()) return 0;
+  const y = Math.max(0, a.getSouth() - b.getNorth(), b.getSouth() - a.getNorth()), x = Math.max(0, a.getWest() - b.getEast(), b.getWest() - a.getEast());
+  return Math.hypot(y * 111, x * 111 * Math.cos(a.getSouth() * Math.PI / 180));
+}
 const nomeOrig = c => c.meta.origem_nome || c.info.nome;
 const ehBatida = c => /^Batida/i.test(nomeOrig(c)) || !!(c.info.editavel && c.meta.tipo === 'poligono' && /^Batidas/i.test(c.meta.categoria || ''));
 const corVista = c => c._auto || (/^Contagem_\d{4}_07/i.test(nomeOrig(c)) ? '#ff9800' : estiloDe(c).cor);
@@ -551,26 +577,48 @@ function corEscolhida(c) { // cor posta por uma pessoa (e não a que a app dá a
 function corAutomatica(c) {
   c._auto = null;
   if (corEscolhida(c) || c.info.papel === 'limite' || /^(Solos|declives|Batidas_Todas)|Predadores/i.test(nomeOrig(c))) return;
-  const usadas = Object.values(carregadas).filter(o => o !== c && o.visivel && noMapa.includes(o.id) && o.grupo && o.info.papel !== 'limite' && o.meta.tipo === c.meta.tipo && !/^(Solos|declives|Batidas_Todas)|Predadores/i.test(nomeOrig(o))).map(corVista);
-  if (c.info.editavel && ehContagem(c.info)) usadas.push('#4fc3f7', '#ff9800'); // cores das rolas e dos juvenis
-  const livre = x => usadas.every(u => longeCor(u, x) > 85), base = corVista(c), pior = x => Math.min(...usadas.map(u => longeCor(u, x)));
-  const cor = [autoCor[c.id], base, ...PALETA].find(x => x && livre(x)) || PALETA.slice().sort((a, b) => pior(b) - pior(a))[0];
+  const usadas = Object.values(carregadas).filter(o => o !== c && o.visivel && noMapa.includes(o.id) && o.grupo && o.info.papel !== 'limite' && o.meta.tipo === c.meta.tipo && !/^(Solos|declives|Batidas_Todas)|Predadores/i.test(nomeOrig(o))).map(o => ({o: olho(corVista(o)), km: afastamento(c.grupo && c.grupo.getBounds(), o.grupo.getBounds())}));
+  if (c.info.editavel && ehContagem(c.info)) usadas.push({o: olho('#4fc3f7'), km: 0}, {o: olho('#ff9800'), km: 0}); // cores das rolas e dos juvenis
+  // quanto mais perto no mapa, mais diferente tem de ser a cor
+  const base = corVista(c), folga = o => Math.min(9, ...usadas.map(u => difOlho(u.o, o) * (1 + Math.min(u.km, 4) / 4)));
+  const cor = [autoCor[c.id], base].find(x => x && folga(olho(x)) > .2) || TODAS_CORES.reduce((m, x) => { const f = folga(x.o); return f > m.f + 1e-9 ? {f, h: x.h} : m; }, {f: -1}).h;
   c._auto = cor === base ? null : cor;
   if (autoCor[c.id] !== cor) { autoCor[c.id] = cor; ls.set('gp_autocor', autoCor); }
 }
-/* "Todas as batidas": cada batida com a sua cor, sem repetir nas que se tocam */
+/* "Todas as batidas": uma cor para cada batida, sem repetir, com as mais parecidas longe umas das outras */
 const coresBat = new WeakMap();
 function corBatida(fc, p) {
   let m = coresBat.get(fc);
-  if (!m || !m.has(p)) {
-    m = new Map(); coresBat.set(fc, m); const postas = [], uso = {};
-    fc.features.forEach(f => {
-      const b = L.geoJSON(f).getBounds(), viz = new Set(postas.filter(q => q.b.isValid() && b.isValid() && q.b.intersects(b)).map(q => q.cor));
-      const cor = PALETA.slice().sort((x, y) => viz.has(x) - viz.has(y) || (uso[x] || 0) - (uso[y] || 0))[0];
-      uso[cor] = (uso[cor] || 0) + 1; postas.push({b, cor}); m.set(f.properties, cor);
-    });
+  if (!m || !m.has(p)) { m = distribuirCores(fc.features); coresBat.set(fc, m); }
+  return m.get(p);
+}
+function distribuirCores(fs) {
+  const n = fs.length, esc = [TODAS_CORES[0]], dist = TODAS_CORES.map(() => 9);
+  while (esc.length < n) { // as n cores mais diferentes entre si
+    const u = esc[esc.length - 1]; let k = 0;
+    TODAS_CORES.forEach((x, i) => { dist[i] = Math.min(dist[i], difOlho(x.o, u.o)); if (dist[i] > dist[k]) k = i; });
+    esc.push(TODAS_CORES[k]);
   }
-  return m.get(p) || PALETA[0];
+  // distância entre batidas: pelos pontos do contorno; se o centro de uma cai dentro da caixa da outra, contam como juntas
+  const pts = fs.map(f => { const o = []; (function r(c) { if (typeof c[0] === 'number') o.push([c[0] * 88, c[1] * 111]); else c.forEach(r); })(f.geometry.coordinates); const q = Math.ceil(o.length / 60); return o.filter((x, i) => i % q === 0); });
+  const cx = fs.map(f => L.geoJSON(f).getBounds());
+  const per = fs.map(() => []);
+  for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) {
+    let d = 1e9;
+    if (cx[i].isValid() && cx[j].isValid() && (cx[i].contains(cx[j].getCenter()) || cx[j].contains(cx[i].getCenter()))) d = 0;
+    else for (const a of pts[i]) for (const b of pts[j]) { const e = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2; if (e < d) d = e; }
+    per[i][j] = per[j][i] = 1 / (.15 + Math.sqrt(d)) ** 1.5;
+  }
+  const par = esc.map(a => esc.map(b => 1 / (difOlho(a.o, b.o) ** 3 + 1e-4)));
+  const cor = fs.map((f, i) => i), custo = (i, k, fora) => { let t = 0; for (let j = 0; j < n; j++) if (j !== i && j !== fora) t += per[i][j] * par[k][cor[j]]; return t; };
+  for (let volta = 0, mudou = true; mudou && volta < 40; volta++) { // trocar cores duas a duas enquanto melhorar
+    mudou = false;
+    for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) {
+      const a = cor[i], b = cor[j];
+      if (custo(i, b, j) + custo(j, a, i) < (custo(i, a, j) + custo(j, b, i)) * .9999) { cor[i] = b; cor[j] = a; mudou = true; }
+    }
+  }
+  return new Map(fs.map((f, i) => [f.properties, esc[cor[i]].h]));
 }
 function estiloDe(c) {
   const n = c.info.nome, cor = cores[c.id] || c._auto;
@@ -1165,7 +1213,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '24 dez 2026 (b)';
+const VERSAO_APP = '24 dez 2026 (c)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
