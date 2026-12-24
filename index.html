@@ -31,7 +31,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .ib{min-width:44px;height:44px;border-radius:10px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .ib:active{background:rgba(255,255,255,.15)}
 .ib svg{width:22px;height:22px;flex:none;color:#fff}
-#tools{bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:6px 6px calc(env(safe-area-inset-bottom) + 6px)}
+#tools{bottom:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:4px;padding:6px 6px calc(env(safe-area-inset-bottom) + 6px)}
 #tools.ed{grid-template-columns:repeat(4,minmax(0,1fr))}
 #tools [data-m]{display:none}
 #tools:not(.ed) [data-m~=ver],#tools.ed.ponto [data-m~=ponto],#tools.ed.linha [data-m~=traco],#tools.ed.poligono [data-m~=traco],#tools.ed [data-m~=ed]{display:flex}
@@ -89,6 +89,12 @@ body.sem-criar #bNova{display:none!important}
 #rec{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:1001;background:var(--bar);border-radius:16px;padding:12px;display:none;box-shadow:0 6px 24px rgba(0,0,0,.4)}
 #cont{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:1001;background:var(--bar);border-radius:16px;padding:12px;display:none;box-shadow:0 6px 24px rgba(0,0,0,.4);max-width:560px;margin:0 auto}
 body.contar #cont{display:block}body.contar #tools,body.contar #leg{display:none!important}body.contar .leaflet-bottom{bottom:300px}body.contar .leaflet-container{cursor:crosshair}
+#cont .aviso{font-size:12px;font-weight:400;color:var(--mut)}
+#cont .esp,#cont .jul{display:none}body.contjul #cont .stats,body.contjul:not(.controla) #cont .nums{display:none}body.contjul:not(.controla) #cont .jul{display:block}body.contjul.temrolas #cont .esp{display:flex;gap:8px;margin:6px 0}
+#cont .esp button{flex:1;height:46px;border-radius:12px;font-size:17px;font-weight:700;background:rgba(255,255,255,.1);padding:0;justify-content:center}#cont .esp button.on{background:var(--ink);color:#111}
+#cont .jul h4{margin:8px 0 5px;font-size:13px;font-weight:600;color:var(--mut)}#cont .jul .f{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}#cont .jul .f button{height:42px;border-radius:10px;font-size:18px;font-weight:700;background:rgba(255,255,255,.14);padding:0;justify-content:center}#cont .jul .f button.on{background:var(--acc);color:#111}#cont .jul .f button:disabled{opacity:.3}
+#cont .jul .g{width:100%;height:52px;margin:10px 0 4px;border-radius:12px;background:var(--acc);color:#111;font-size:17px;font-weight:700;justify-content:center}#cont .jul .g:disabled{opacity:.35}
+.cEsc{display:flex!important;align-items:center;gap:10px;padding:9px 0;margin:0!important;font-size:16px!important;color:var(--ink)!important}.cEsc input{width:22px!important;height:22px!important;margin:0;flex:none;accent-color:var(--acc)}.cEsc span{flex:1}
 #cont .tit{display:flex;align-items:center;gap:8px;font-weight:700}#cont .tit span:nth-child(2){flex:1}#cont .tit button,#cont .ult button,#cSitio button{height:38px;border-radius:10px;padding:0 14px;background:rgba(255,255,255,.14);font-weight:600}
 #cont .dot{width:12px;height:12px;border-radius:50%;background:var(--red);animation:pulse 1.2s infinite}
 #cont .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0;font-size:13px;color:var(--mut)}#cont .stats b{display:block;font-size:22px;color:var(--ink)}
@@ -225,9 +231,11 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
 </div>
 
 <div id="cont" role="region" aria-label="Contagem">
-  <div class="tit"><span class="dot"></span><span id="cTit">A contar</span><button id="cFim">Terminar</button></div>
+  <div class="tit"><span class="dot"></span><span><span id="cTit">A contar</span><br><span class="aviso">O percurso está a ser gravado</span></span><button id="cFim">Terminar</button></div>
   <div class="stats"><div><b id="cZona">0</b><span id="cZonaL">na zona, hoje</span></div><div><b id="cMeu">0</b>marcadas por mim</div><div><b id="cAcc">—</b>precisão GPS</div></div>
   <div id="cSitio"><span></span><button id="cUsaGps">Usar GPS</button></div>
+  <div class="esp" id="cEsp"><button data-esp="perdiz">Perdizes</button><button data-esp="rola">Rolas</button></div>
+  <div class="jul" id="cJul"></div>
   <div class="nums"><button data-n="1">1</button><button data-n="2" class="dois">2</button><button data-n="3">3</button><button data-n="4">4</button><button data-n="5">5</button><button data-n="+" aria-label="Outro número">＋</button></div>
   <div class="ult"><span id="cUlt">Toque no número de perdizes que viu.</span><button id="cDesf" disabled>Desfazer</button></div>
 </div>
@@ -262,7 +270,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">GISPer · versão de 23 dez 2026 (a)</p>
+      <p id="versao">GISPer · versão de 24 dez 2026 (a)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -528,7 +536,7 @@ function especieDe(p) {
 function estiloDe(c) {
   const n = c.info.nome, cor = cores[c.id];
   if (c.info.editavel && c.meta.origem_nome) { const b = estiloDe({id: c.id, info: {nome: c.meta.origem_nome, papel: c.info.papel}, meta: {}}); return Object.assign(b, {cor: c.meta.cor || b.cor, tipo: c.meta.tipo}); }
-  if (c.info.editavel && ehContagem(c.info)) return {cor: c.meta.cor || '#7CFC00', raio: p => 3 + Math.sqrt(+p.Perdizes || 1) * 1.6, tipo: 'ponto', leve: true};
+  if (c.info.editavel && ehContagem(c.info)) return {cor: c.meta.cor || '#7CFC00', raio: p => 3 + Math.sqrt(nAves(p) || 1) * 1.6, corPonto: p => p.Especie === 'Rola' ? '#4fc3f7' : +p.Juvenis > 0 ? '#ff9800' : c.meta.cor || '#7CFC00', tipo: 'ponto', leve: true};
   if (c.info.editavel) return {cor: c.meta.cor || '#ffb000', simbolo: c.meta.simbolo || 'circulo', rotulo: c.meta.rotulo, tipo: c.meta.tipo};
   if (c.info.papel === 'limite') return {cor: cor || '#ffffff', contorno: true, peso: 3};
   if (/^Zonas_dos_Guardas/i.test(n)) return {cor: cor || '#ffe08a', contorno: true, traco: '6 5', rotulo: 'nome'};
@@ -743,7 +751,8 @@ function itemMapa(i) {
 }
 function listaCamadas() {
   atualizarConta();
-  $('bContar').style.display = contAtiva() && pode.acrescentar() && (CONT_GUARDAS || (EU && EU.perfil === 'total')) ? '' : 'none';
+  $('bContar').lastChild.textContent = EU && EU.perfil !== 'total' ? 'Começar contagem' : 'Contagem';
+  $('bContar').style.display = EU && (EU.perfil === 'total' || (pode.acrescentar() && contagens().length)) ? '' : 'none';
   const ids = noMapa.filter(id => catalogo.some(i => i.id === id));
   $('lista').innerHTML = ids.length ? ids.slice().reverse().map(id => itemMapa(catalogo.find(i => i.id === id))).join('') : '<p class="msg">Nenhuma camada no mapa.</p>';
   const f = filtro.trim().toLowerCase();
@@ -856,6 +865,8 @@ function mudarId(velho, novo) {
   const t = lerCache(velho); if (t) { guardarCache(novo, t); try { localStorage.removeItem('gp_c_' + velho); } catch (e) {} }
   const tmp = ls.get('gp_tmp', []); ls.set('gp_tmp', tmp.filter(i => i.id !== velho));
   if (ls.get('gp_ativa', null) === velho) ls.set('gp_ativa', novo);
+  if (cont && cont.cam === velho) { cont.cam = novo; ls.set('gp_cont', cont); }
+  if (ls.get('gp_contult', null) === velho) ls.set('gp_contult', novo);
 }
 function estadoSync() {
   const n = fila.reduce((s, x) => s + x.up.length + x.del.length + (x.meta ? 1 : 0), 0);
@@ -1097,7 +1108,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '23 dez 2026 (a)';
+const VERSAO_APP = '24 dez 2026 (a)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1121,6 +1132,7 @@ async function atualizar(forcar) {
     const tmp = catalogo.filter(i => String(i.id).startsWith('tmp:'));
     const antes = {}; catalogo.forEach(i => antes[i.id] = i);
     catalogo = novo.concat(tmp.filter(i => !novo.some(x => x.id === i.id))); ls.set('gp_cat', novo);
+    if (cont && antes[cont.cam] && !catalogo.some(i => i.id === cont.cam)) catalogo.push(antes[cont.cam]); // deixou de estar partilhada a meio: quem está a contar acaba
     // camadas do ArcGIS que outra pessoa tornou editáveis: trocar pela cópia
     const antesN = noMapa.slice(); noMapa = trocarPorCopias(noMapa);
     for (const [k, id] of antesN.entries()) if (noMapa[k] !== id && carregadas[id]) { const c = carregadas[id]; if (c.grupo) map.removeLayer(c.grupo); delete carregadas[id]; porNoMapa(noMapa[k]); }
@@ -1234,9 +1246,9 @@ async function juntarA(id, f) {
   c.fc.features.push(f); c.visivel = true; desenhar(c); listaCamadas();
   enfileirar(c, {up: [f]});
 }
-function novaCamada(nome, tipo, cor, campos, categoria) {
+function novaCamada(nome, tipo, cor, campos, categoria, extra) {
   const id = 'tmp:' + uid();
-  const meta = {nome, tipo, cor: cor || '#ffb000', campos: campos || [], categoria: categoria && categoria !== 'As minhas camadas' ? categoria : undefined, criado_por: EU && EU.id, criado_por_nome: EU && EU.nome, criado_em: agora()};
+  const meta = {nome, tipo, cor: cor || '#ffb000', campos: campos || [], categoria: categoria && categoria !== 'As minhas camadas' ? categoria : undefined, criado_por: EU && EU.id, criado_por_nome: EU && EU.nome, criado_em: agora()}; Object.assign(meta, extra);
   const info = {id, nome, grupo: 'As minhas camadas', editavel: true, meta};
   catalogo.push(info);
   const tmp = ls.get('gp_tmp', []); tmp.push(info); ls.set('gp_tmp', tmp);
@@ -1528,21 +1540,23 @@ $('bFim').onclick = () => {
   guardarNovo(geom, extra);
 };
 $('bCancRec').onclick = () => confirmar('Cancelar e deitar fora este percurso?', 'Deitar fora', fecharRec);
-/* ---------- Modo Contagem (janeiro e março) ----------
+/* ---------- Modo Contagem ----------
    Um toque no número grava as perdizes no sítio do GPS, ou no sítio que se tocou no mapa. Funciona sem rede.
    Enquanto se conta, grava-se também o percurso (a pessoa é avisada ao começar); no fim vai para a camada
    "Percursos das contagens", que só aparece a quem tem Edição total. */
-const CONT_GUARDAS = false; // enquanto se ensaia, o botão só aparece a quem tem Edição total
-const RE_CONT = /^Contagem (?:de )?(Janeiro|Março) (?:de )?(\d{4})$/i, NOME_PERC = 'Percursos das contagens';
+const NOME_PERC = 'Percursos das contagens';
 const nomeC = i => String((carregadas[i.id] && carregadas[i.id].meta.nome) || (i.meta && i.meta.nome) || i.nome || '').trim();
-function ehContagem(i) { return !!i && i.editavel && RE_CONT.test(nomeC(i)); }
+const metaC = i => (carregadas[i.id] && carregadas[i.id].meta) || i.meta || {};
+/* é contagem a camada criada como tal (meta.contagem: 'perdizes' ou 'julho') ou, nas mais antigas, a que se chama "Contagem …" */
+function ehContagem(i) { return !!i && i.editavel && (metaC(i).tipo || 'ponto') === 'ponto' && !metaC(i).origem_nome && (!!metaC(i).contagem || metaC(i).contagem !== false && /^Contagem \S/i.test(nomeC(i))); }
+const tipoC = i => metaC(i).contagem || (/julho/i.test(nomeC(i)) ? 'julho' : 'perdizes');
+const nAves = p => +p.Perdizes || (+p.Adultos || 0) + (+p.Juvenis || 0) || +p.Rolas || 0;
+const eTotal = () => !!EU && EU.perfil === 'total';
+/* as contagens que esta pessoa pode usar: quem tem Edição total, todas; os outros, as partilhadas e as suas. A última usada vem primeiro. */
+function contagens() { const u = ls.get('gp_contult', null); return catalogo.filter(i => ehContagem(i) && (eTotal() || metaC(i).aberta || (metaC(i).criado_por && metaC(i).criado_por === EU.id))).sort((a, b) => (b.id === u) - (a.id === u) || (b.mod || 9e15) - (a.mod || 9e15)); }
+const partilhadas = id => catalogo.filter(i => i.id !== id && ehContagem(i) && metaC(i).aberta);
 function infoPercursos() { return catalogo.find(i => i.editavel && nomeC(i).toLowerCase() === NOME_PERC.toLowerCase()); }
 function soTotal(i) { return i.editavel && nomeC(i).toLowerCase() === NOME_PERC.toLowerCase() && !(EU && EU.perfil === 'total'); }
-function contAtiva() { // a contagem da época: desde um mês antes até mês e meio depois do início do mês
-  const h = Date.now(), D = 864e5; let m = null, md = 1e15;
-  catalogo.filter(ehContagem).forEach(i => { const x = nomeC(i).match(RE_CONT), t = new Date(+x[2], /^j/i.test(x[1]) ? 0 : 2, 1).getTime(); if (h > t - 31 * D && h < t + 62 * D && Math.abs(h - t) < md) { m = i; md = Math.abs(h - t); } });
-  return m;
-}
 let cont = ls.get('gp_cont', null), cPino = null, cZonas = null;
 const hojeC = () => agora().slice(0, 10);
 async function lerZonas() {
@@ -1556,15 +1570,98 @@ function zonaEm(lat, lng) {
   const dentro = a => { let d = false; for (let i = 0, j = a.length - 1; i < a.length; j = i++) if ((a[i][1] > lat) !== (a[j][1] > lat) && lng < (a[j][0] - a[i][0]) * (lat - a[i][1]) / (a[j][1] - a[i][1]) + a[i][0]) d = !d; return d; };
   const z = (cZonas || []).find(z => z.p.some(p => dentro(p[0]) && !p.slice(1).some(dentro))); return z ? z.n : '';
 }
-$('bContar').onclick = () => {
-  const i = contAtiva(); if (!i) return;
-  abrirDlg(`<h2>${esc(nomeC(i))}</h2><p>Toque no número de perdizes que viu. Fica marcado onde está, pelo GPS. Se as perdizes estiverem noutro sítio, toque primeiro no mapa e depois no número.</p>
-    <p class="msg">O percurso fica gravado até tocar em Terminar. O ecrã não se apaga sozinho; se o apagar, a app continua quando o voltar a ligar.</p>
-    <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Começar a contar</button></div>`,
-    () => { cont = {cam: i.id, dia: hojeC(), inicio: agora(), pts: [], meus: [], n: 0}; ls.set('gp_cont', cont); abrirCont(); });
-};
+/* Dois tipos de contagem. Os campos de julho são os das contagens que vieram do ArcGIS; as rolas ficam na mesma camada, com Especie = Rola. */
+const NUM = n => ({nome: n, tipo: 'numero'}), TIPO_C = {
+  perdizes: {nome: 'Janeiro / março', diz: 'o número de perdizes em cada sítio', campos: [NUM('Perdizes'), {nome: 'zona', tipo: 'texto'}]},
+  julho: {nome: 'Julho', diz: 'adultos, perdigotos e idade dos perdigotos (em semanas)', campos: [{nome: 'Especie', tipo: 'lista', opcoes: ['Perdiz', 'Rola']}, NUM('Adultos'), NUM('Juvenis'), NUM('Idade_Juvenis_sem'), NUM('Total'), NUM('Rolas'), {nome: 'zona', tipo: 'texto'}]}};
+/* a próxima contagem pela data (janeiro até 15 de fevereiro, março até 30 de abril, julho até 31 de agosto), saltando as que já existem */
+function sugestaoC(tipo) {
+  const h = new Date();
+  for (let a = h.getFullYear(); ; a++) for (const [m, t, fim] of [['Janeiro', 'perdizes', new Date(a, 1, 16)], ['Março', 'perdizes', new Date(a, 4, 1)], ['Julho', 'julho', new Date(a, 8, 1)]])
+    if (h < fim && (!tipo || t === tipo) && !nomeRepetido(`Contagem ${m} ${a}`)) return {nome: `Contagem ${m} ${a}`, tipo: t};
+}
+const partilhaHtml = (id, on) => { const o = partilhadas(id); return `<label class="cEsc"><input type="checkbox" name="aberta" id="f_ab"${on ? ' checked' : ''}><span>Partilhar com os guardas</span></label>
+  ${o.length ? `<label class="cEsc" id="cFo"><input type="checkbox" name="fechar" checked><span>Fechar aos guardas ${o.map(i => esc(nomeC(i))).join(' e ')} <small>(só uma partilhada de cada vez)</small></span></label>` : ''}`; };
+const tipoHtml = t => `<label>Tipo</label><div class="seg" id="cTipo">${Object.keys(TIPO_C).map(k => `<button type="button" data-t="${k}"${k === t ? ' class="on"' : ''}>${TIPO_C[k].nome}</button>`).join('')}</div><input type="hidden" name="ctipo" id="f_ct" value="${t}">`;
+function ligarTipo(mudou) {
+  const ver = () => { if ($('cFo')) $('cFo').style.display = $('f_ab').checked ? '' : 'none'; mudou && mudou($('f_ct').value); };
+  $('cTipo').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('f_ct').value = b.dataset.t; $('cTipo').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); ver(); };
+  form.onchange = e => { if (e.target.id === 'f_ab') ver(); };
+  ver();
+}
+function criarContagem(nome, fd, extras, cor, cat) {
+  const t = fd.get('ctipo'), aberta = !!fd.get('aberta'), base = TIPO_C[t].campos, nomes = base.map(c => c.nome.toLowerCase()), ex = {contagem: t, aberta};
+  if (aberta && fd.get('fechar')) partilhadas().forEach(i => mudarAberta(i.id, false));
+  const c = novaCamada(nome, 'ponto', cor || '#7CFC00', base.concat((extras || []).filter(x => !nomes.includes(x.nome.toLowerCase()))), cat || 'Contagens', ex);
+  if (eTotal() && !infoPercursos()) criarPercursos();
+  return c;
+}
+function dlgCriada(c, volta) {
+  abrirDlg(`<h2>Contagem criada</h2><p><b>${esc(c.meta.nome)}</b></p><p class="msg">${c.meta.aberta ? 'Já está na conta dos guardas. Quando chegarem ao local, só têm de carregar em “Começar contagem”.' : 'Não está partilhada com os guardas. Pode partilhá-la depois, no botão Contagem.'}${navigator.onLine ? '' : ' Segue para o servidor quando houver rede.'}</p>
+    <div class="dlgb"><button value="cancel">Fechar</button><button value="ok" class="pri">Começar a contar</button></div>`, () => { setTimeout(() => comecarCont(c.id), 30); }, () => volta && volta(c.meta.nome));
+}
+function dlgNovaContagem(volta) {
+  const g = sugestaoC(); let mexeu = false;
+  abrirDlg(`<h2>Nova contagem</h2><div id="cnRes"><p style="font-size:18px;margin:10px 0 4px"><b id="cnN"></b></p><p class="msg" id="cnD"></p></div>
+    <button type="button" id="cnAlt" style="height:40px;padding:0 14px;border-radius:10px;background:rgba(255,255,255,.12)">Alterar</button>
+    <div id="cnEd" style="display:none">${tipoHtml(g.tipo)}<label for="f_cn">Nome</label><input id="f_cn" name="cn" type="text" autocomplete="off" value="${esc(g.nome)}"><p class="erro" id="cnErr"></p>
+    ${editorCampos([])}${partilhaHtml(null, true)}</div>
+    <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Está certo, criar</button></div>`,
+    (v, fd) => {
+      let n = String(fd.get('cn') || '').trim(); if (n && !/contage/i.test(n)) n = 'Contagem ' + n;
+      const mal = !n ? 'Dê um nome à contagem.' : nomeRepetido(n) ? 'Já existe uma contagem com esse nome. Dê outro.' : '';
+      if (mal) { $('cnEd').style.display = ''; $('cnAlt').style.display = 'none'; $('cnErr').textContent = mal; $('f_cn').focus(); return false; }
+      const c = criarContagem(n, fd, lerEditorCampos()); setTimeout(() => dlgCriada(c, volta), 50);
+    }, () => volta && volta());
+  const res = () => { const t = $('f_ct').value, o = partilhadas(), ab = $('f_ab').checked; let n = $('f_cn').value.trim(); if (n && !/contage/i.test(n)) n = 'Contagem ' + n;
+    $('cnN').textContent = n || '(sem nome)'; $('cnD').textContent = `Regista ${TIPO_C[t].diz}${t === 'julho' ? '. Quem tem acesso a tudo conta também as rolas' : ''}. ${ab ? 'Fica logo na conta dos guardas' + (o.length && form.querySelector('[name=fechar]').checked ? `, e ${o.map(nomeC).join(' e ')} deixa de estar` : '') : 'Não fica partilhada com os guardas'}.`; };
+  ligarEditorCampos(); $('camposBox').previousElementSibling.textContent = 'Além dos que a contagem já tem. Preenchem-se depois, na tabela.';
+  ligarTipo(t => { if (!mexeu) $('f_cn').value = sugestaoC(t).nome; res(); });
+  const mud = form.onchange; form.onchange = e => { mud(e); res(); }; $('f_cn').oninput = () => { mexeu = true; $('cnErr').textContent = ''; res(); };
+  $('cnAlt').onclick = () => { $('cnEd').style.display = ''; $('cnAlt').style.display = 'none'; };
+}
+/* vem do botão Nova camada, quando o nome tem "contagem" */
+function dlgECont(nome, cor, campos, cat, normal) {
+  const pt = eTotal() || (EU && EU.perfil === 'simples');
+  abrirDlg(`<h2>É para contar aves?</h2><p class="msg">“${esc(nome)}” tem contagem no nome. Se for para contar, fica com os botões da contagem.</p>${tipoHtml(/julho/i.test(nome) ? 'julho' : /janeiro|mar[cç]o/i.test(nome) ? 'perdizes' : sugestaoC().tipo)}
+    <label>Outras pessoas podem contar nela?</label>${pt ? partilhaHtml(null, false) : ''}
+    <div class="dlgb"><button value="normal">Não, é uma camada normal</button><button value="ok" class="pri">Sim, criar contagem</button></div>`,
+    (v, fd) => { if (v === 'normal') { normal(); return; } const c = criarContagem(nome, fd, campos, cor === '#ffb000' ? null : cor, cat === 'As minhas camadas' ? null : cat); setTimeout(() => dlgCriada(c), 50); });
+  ligarTipo();
+}
+function comecarCont(id) {
+  const i = catalogo.find(x => x.id === id); if (!i) return; ls.set('gp_contult', id);
+  cont = {cam: id, nome: nomeC(i), tipo: tipoC(i), rolas: eTotal(), // em julho, quem tem Edição total tem também o botão das rolas
+     esp: 'perdiz', dia: hojeC(), inicio: agora(), pts: [], meus: [], n: 0, r: 0}; ls.set('gp_cont', cont); abrirCont();
+}
+const TXT_CONT = `<p class="msg">Fica marcado onde está, pelo GPS. Se as aves estiverem noutro sítio, toque primeiro no mapa e depois nos números.</p>
+    <p class="msg">O percurso fica gravado até tocar em Terminar. O ecrã não se apaga sozinho; se o apagar, a app continua quando o voltar a ligar.</p>`;
+function dlgContar(modo, volta) { // modo: 'nova' vai logo para a contagem nova
+  if (cont || rec) { aviso('A gravar', 'Termine primeiro o que está a gravar.'); return; }
+  const l = contagens(), total = eTotal();
+  if (total && (modo === 'nova' || !l.length)) { dlgNovaContagem(volta); return; } if (!l.length) return;
+  if (!total && l.length === 1 && ls.get('gp_contvi', 0)) { comecarCont(l[0].id); return; } // guardas: um toque e começa; a explicação só aparece da primeira vez
+  abrirDlg(`<h2>${l.length > 1 || total ? 'Que contagem?' : esc(nomeC(l[0]))}</h2>
+    ${l.length > 1 || total ? `<div id="cLista">${l.map((i, k) => `<label class="cEsc"><input type="radio" name="qual" value="${esc(i.id)}"${k ? '' : ' checked'}><span>${esc(nomeC(i))}${total && metaC(i).aberta ? ' <small>· partilhada com os guardas</small>' : ''}</span></label>`).join('')}</div>` : `<input type="hidden" name="qual" value="${esc(l[0].id)}">`}
+    ${total ? `<div class="dlgb" style="margin:4px 0 8px"><button type="button" id="cOutra">＋ Nova contagem</button><button type="button" id="cPart"></button></div>` : ''}${TXT_CONT}
+    <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Começar contagem</button></div>`,
+    (v, fd) => { const id = fd.get('qual'); ls.set('gp_contvi', 1); setTimeout(() => comecarCont(id), 30); });
+  if (!total) return;
+  const q = () => catalogo.find(x => x.id === form.querySelector('[name=qual]:checked').value), est = () => { $('cPart').textContent = metaC(q()).aberta ? 'Deixar de partilhar' : 'Partilhar com os guardas'; };
+  $('cLista').onchange = est; est(); $('cOutra').onclick = () => dlgNovaContagem(volta);
+  $('cPart').onclick = () => { const i = q(), a = !metaC(i).aberta; if (a) partilhadas(i.id).forEach(x => mudarAberta(x.id, false)); mudarAberta(i.id, a); ls.set('gp_contult', i.id); toast(a ? 'Partilhada com os guardas.' : 'Deixou de estar partilhada.'); dlgContar(null, volta); };
+}
+function mudarAberta(id, aberta) { // guarda na camada; não precisa de a ter no mapa
+  const i = catalogo.find(x => x.id === id); if (!i || !!metaC(i).aberta === aberta) return;
+  const c = carregadas[id]; if (c) { c.meta.aberta = aberta; i.meta = c.meta; enfileirar(c, {meta: true}); return; }
+  i.meta = Object.assign({}, i.meta, {aberta}); let it = fila.find(x => x.id === id && !x.env); if (!it) { it = {id, up: [], del: [], meta: null}; fila.push(it); } it.meta = Object.assign({}, i.meta); guardarFila(); enviar();
+}
+function criarPercursos() { const c = novaCamada(NOME_PERC, 'linha', '#00e5ff', [{nome: 'contagem', tipo: 'texto'}, NUM('perdizes'), NUM('rolas'), NUM('sitios'), {nome: 'zona', tipo: 'texto'}], 'Contagens'); return c; }
+$('bContar').onclick = () => dlgContar();
+/* a GestPer chama isto a partir do separador Contagens; volta(nome) regressa lá */
+window.gisContar = async (modo, volta) => { if (navigator.onLine) await atualizar(true).catch(() => {}); if (cont) return; if (modo && modo !== 'nova') ls.set('gp_contult', modo); fecharPainel(); dlgContar(modo, volta); };
 async function abrirCont() {
-  document.body.classList.add('contar'); map.closePopup(); fecharPainel(); ligarGps(); seguir = true; manterEcra(); painelCont();
+  document.body.classList.add('contar'); const jul = cont.tipo === 'julho'; document.body.classList.toggle('contjul', jul); document.body.classList.toggle('temrolas', jul && cont.rolas); porEspecie(cont.esp || 'perdiz'); map.closePopup(); fecharPainel(); ligarGps(); seguir = true; manterEcra(); painelCont();
   if (!noMapa.includes(cont.cam)) await porNoMapa(cont.cam);
   await lerZonas(); if (cont) painelCont();
 }
@@ -1578,55 +1675,86 @@ const sitioCont = () => cPino ? {lat: cPino.getLatLng().lat, lng: cPino.getLatLn
 function painelCont() {
   if (!cont) return;
   const s = sitioCont(), z = s ? zonaEm(s.lat, s.lng) : '', c = carregadas[cont.cam], h = hojeC();
-  const soma = c ? c.fc.features.reduce((t, f) => t + (z && f.properties.zona === z && String(f.properties.criado || '').slice(0, 10) === h ? +f.properties.Perdizes || 0 : 0), 0) : 0;
-  $('cTit').textContent = 'A contar' + (z ? ' · ' + z : s && cZonas ? ' · fora das zonas' : '');
+  const soma = c ? c.fc.features.reduce((t, f) => t + (z && f.properties.zona === z && String(f.properties.criado || '').slice(0, 10) === h ? nAves(f.properties) : 0), 0) : 0;
+  $('cTit').textContent = (cont.tipo === 'julho' ? cont.n + ' perdizes' + (cont.rolas ? ', ' + (cont.r || 0) + ' rolas' : '') : 'A contar') + (z ? ' · ' + z : s && cZonas ? ' · fora das zonas' : '');
   $('cZona').textContent = soma; $('cZonaL').textContent = 'na zona, hoje'; $('cMeu').textContent = cont.n;
   $('cAcc').textContent = pos && gpsUlt ? '±' + Math.round(pos.acc) + ' m' : '—';
   $('cSitio').className = cPino ? 'pino' : s ? '' : 'mau';
   $('cSitio').firstElementChild.textContent = cPino ? 'Sítio escolhido no mapa' : s ? 'Marca onde está. Ou toque no mapa.' : 'GPS fraco: toque no mapa no sítio das perdizes.';
-  document.querySelectorAll('#cont .nums button').forEach(b => b.disabled = !s);
+  if (cLock && !cPino) { $('cSitio').className = ''; $('cSitio').firstElementChild.textContent = 'Sítio guardado às ' + cLock.hora.slice(11, 16) + '. Pode seguir.'; }
+  document.querySelectorAll('#cont .nums button').forEach(b => b.disabled = !s); botaoJulho();
 }
 let cUltT = 0;
+/* julho: adultos, perdigotos e idade. O sítio e a hora são os do primeiro toque, para se poder seguir de carro enquanto se escreve. */
+let cJ = {}, cLock = null;
+function porEspecie(q) { cont.esp = q; ls.set('gp_cont', cont); document.body.classList.toggle('controla', cont.tipo === 'julho' && q === 'rola'); document.querySelectorAll('#cEsp button').forEach(b => b.classList.toggle('on', b.dataset.esp === q)); cJ = {}; cLock = null; desenharJulho(); medirMapa(); if ($('cDesf').disabled) $('cUlt').textContent = cont.tipo !== 'julho' ? 'Toque no número de perdizes que viu.' : q === 'rola' ? 'Toque no número de rolas que viu.' : 'Marque adultos, perdigotos e idade.'; }
+function medirMapa() { const m = $('map'); m.style.bottom = document.body.classList.contains('contjul') ? $('cont').offsetHeight + 'px' : ''; m.style.height = m.style.bottom ? 'auto' : ''; map.invalidateSize(); if (pos && seguir) map.panTo([pos.lat, pos.lng], {animate: false}); }
+function desenharJulho() {
+  if (!cont || cont.tipo !== 'julho') return;
+  const linha = (k, de, ate, mais) => { let h = ''; for (let i = de; i <= ate; i++) h += `<button data-j="${k}" data-v="${i}"${cJ[k] === i ? ' class="on"' : ''}${k === 'i' && !cJ.j ? ' disabled' : ''}>${i}</button>`; return `<div class="f">${h}${mais ? `<button data-j="${k}" data-v="+"${cJ[k] > ate ? ' class="on"' : ''} aria-label="Outro número">${cJ[k] > ate ? cJ[k] : '＋'}</button>` : ''}</div>`; };
+  $('cJul').innerHTML = `<h4>Adultos</h4>${linha('a', 0, 5, 1)}<h4>Perdigotos</h4>${linha('j', 0, 12, 1)}<h4>Idade dos perdigotos (semanas)</h4>${linha('i', 1, 12).replace('class="f"', 'class="f" style="grid-template-columns:repeat(6,minmax(0,1fr))"')}<button class="g" id="cGrava">Gravar</button>`;
+  botaoJulho();
+}
+function botaoJulho() {
+  const b = $('cGrava'); if (!b || !cont) return; const {a, j = 0, i} = cJ, tem = a != null && a + j > 0;
+  b.disabled = !tem || (j > 0 && !i) || !(cPino || cLock || sitioCont());
+  b.textContent = !tem ? 'Gravar' : j > 0 && !i ? 'Falta a idade' : `Gravar ${a} ${a === 1 ? 'adulto' : 'adultos'}` + (j ? ` · ${j} ${j === 1 ? 'perdigoto' : 'perdigotos'} · ${i} sem.` : '');
+}
+function tocarJulho(k, v) {
+  if (v === '+') { pedirNumero(k === 'a' ? 'Quantos adultos?' : 'Quantos perdigotos?', n => tocarJulho(k, n)); return; }
+  if (!cLock && !cPino) { const s = sitioCont(); if (s) cLock = Object.assign({hora: agora()}, s); }
+  cJ[k] = +v; if (k === 'j' && !cJ.j) delete cJ.i; desenharJulho(); painelCont();
+}
+function pedirNumero(t, ok) {
+  abrirDlg(`<h2>${t}</h2><input id="f_q" name="q" type="number" inputmode="numeric" min="1" max="200" autocomplete="off"><div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Marcar</button></div>`,
+    (v, fd) => { const n = parseInt(fd.get('q'), 10); if (!(n > 0 && n <= 200)) return false; setTimeout(() => ok(n), 50); });
+  setTimeout(() => $('f_q') && $('f_q').focus(), 60);
+}
+function gravarJulho() { const {a, j = 0, i} = cJ; if (gravarReg(Object.assign({Especie: 'Perdiz', Adultos: a, Juvenis: j, Total: a + j}, j ? {Idade_Juvenis_sem: i} : {}), a + j, 'n', cPino ? null : cLock, `${a} ad. · ${j} perdigotos${j ? ` · ${i} sem.` : ''}`)) { cJ = {}; cLock = null; desenharJulho(); painelCont(); } }
 function gravarCont(n) {
-  const s = sitioCont(); if (!cont || !s || !(n > 0) || Date.now() - cUltT < 350) return; cUltT = Date.now();
-  const info = catalogo.find(i => i.id === cont.cam); if (!info) { aviso('Sem contagem', 'A camada desta contagem já não existe.'); return; }
-  const f = {type: 'Feature', geometry: {type: 'Point', coordinates: [+s.lng.toFixed(7), +s.lat.toFixed(7)]}, properties: {_id: uid(), nome: '', Perdizes: n, zona: zonaEm(s.lat, s.lng), criado: agora(), metodo: s.metodo, criado_por: EU && EU.id, criado_por_nome: EU && EU.nome}};
+  if (!(n > 0)) return; const rola = cont && cont.tipo === 'julho';
+  gravarReg(rola ? {Especie: 'Rola', Rolas: n} : {Perdizes: n}, n, rola ? 'r' : 'n', null, `${n} ${rola ? (n === 1 ? 'rola' : 'rolas') : n === 1 ? 'perdiz' : 'perdizes'}`);
+}
+function gravarReg(props, n, conta, lock, txt) {
+  const s = lock || sitioCont(); if (!cont || !s || Date.now() - cUltT < 350) return false; cUltT = Date.now();
+  const info = catalogo.find(i => i.id === cont.cam); if (!info) { aviso('Sem contagem', 'A camada desta contagem já não existe.'); return false; }
+  const f = {type: 'Feature', geometry: {type: 'Point', coordinates: [+s.lng.toFixed(7), +s.lat.toFixed(7)]}, properties: Object.assign({_id: uid(), nome: ''}, props, {zona: zonaEm(s.lat, s.lng), criado: (lock && lock.hora) || agora(), metodo: s.metodo, criado_por: EU && EU.id, criado_por_nome: EU && EU.nome})};
   if (s.acc != null) f.properties.precisao = Math.round(s.acc) + ' m';
-  cont.meus.push([f.properties._id, n]); cont.n += n; ls.set('gp_cont', cont);
+  cont.meus.push([f.properties._id, n, conta, txt]); cont[conta] = (cont[conta] || 0) + n; ls.set('gp_cont', cont);
   if (cPino) { map.removeLayer(cPino); cPino = null; }
   try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
   juntarA(cont.cam, f).then(painelCont);
-  $('cUlt').innerHTML = `<b style="color:var(--ink)">✓ ${n} ${n === 1 ? 'perdiz' : 'perdizes'}</b> às ${f.properties.criado.slice(11, 16)}`; $('cDesf').disabled = false; painelCont();
+  $('cUlt').innerHTML = `<b style="color:var(--ink)">✓ ${esc(txt)}</b> às ${f.properties.criado.slice(11, 16)}`; $('cDesf').disabled = false; painelCont(); return true;
 }
 $('cont').addEventListener('click', e => {
+  const x = e.target.closest('[data-esp],[data-j],#cGrava'); if (x) { if (x.disabled) return; if (x.dataset.esp) { porEspecie(x.dataset.esp); painelCont(); } else if (x.dataset.j) tocarJulho(x.dataset.j, x.dataset.v); else gravarJulho(); return; }
   const b = e.target.closest('[data-n]'); if (!b || b.disabled) return;
   if (b.dataset.n !== '+') { gravarCont(+b.dataset.n); return; }
-  abrirDlg(`<h2>Quantas perdizes?</h2><input id="f_q" name="q" type="number" inputmode="numeric" min="1" max="200" autocomplete="off"><div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Marcar</button></div>`,
-    (v, fd) => { const n = parseInt(fd.get('q'), 10); if (!(n > 0 && n <= 200)) return false; setTimeout(() => gravarCont(n), 50); });
-  setTimeout(() => $('f_q') && $('f_q').focus(), 60);
+  pedirNumero(document.body.classList.contains('controla') ? 'Quantas rolas?' : 'Quantas perdizes?', gravarCont);
 });
 $('cUsaGps').onclick = () => { if (cPino) map.removeLayer(cPino); cPino = null; painelCont(); };
 $('cDesf').onclick = () => {
-  const u = cont.meus.pop(); if (!u) return; cont.n -= u[1]; ls.set('gp_cont', cont);
+  const u = cont.meus.pop(); if (!u) return; cont[u[2] || 'n'] -= u[1]; ls.set('gp_cont', cont);
   const c = carregadas[cont.cam], f = c && c.fc.features.find(x => x.properties._id === u[0]); if (f) apagarFt(c, f);
-  $('cUlt').textContent = `Desfeito: ${u[1]} ${u[1] === 1 ? 'perdiz' : 'perdizes'}.`; $('cDesf').disabled = !cont.meus.length; painelCont();
+  $('cUlt').textContent = `Desfeito: ${u[3] || u[1]}.`; $('cDesf').disabled = !cont.meus.length; painelCont();
 };
 map.on('click', e => {
   if (!cont || (dlg && dlg.open)) return;
   if (cPino) cPino.setLatLng(e.latlng); else cPino = L.marker(e.latlng, {icon: iconeDiv('losango', '#ffd400', 22), zIndexOffset: 2000, interactive: false}).addTo(map);
   painelCont();
 });
-$('cFim').onclick = () => abrirDlg(`<h2>Terminar a contagem?</h2><p>Marcou <b>${cont.n}</b> perdizes em ${cont.meus.length} sítios.${fila.length ? ' O que ainda não foi enviado segue quando houver rede.' : ''}</p><div class="dlgb"><button value="cancel">Continuar a contar</button><button value="ok" class="pri">Terminar</button></div>`, () => fecharCont());
+$('cFim').onclick = () => abrirDlg(`<h2>Terminar a contagem?</h2><p>Marcou <b>${cont.n}</b> perdizes${cont.r ? ` e <b>${cont.r}</b> rolas` : ''} em ${cont.meus.length} sítios.${fila.length ? ' O que ainda não foi enviado segue quando houver rede.' : ''}</p><div class="dlgb"><button value="cancel">Continuar a contar</button><button value="ok" class="pri">Terminar</button></div>`, () => fecharCont());
 function fecharCont() {
   const k = cont; cont = null; ls.set('gp_cont', null); if (cPino) map.removeLayer(cPino); cPino = null;
-  document.body.classList.remove('contar'); if (wake) { wake.release().catch(() => {}); wake = null; } pararGps(); $('cUlt').textContent = 'Toque no número de perdizes que viu.'; $('cDesf').disabled = true;
-  enviarPercurso(k); listaCamadas(); if (k.n) toast(`Contagem terminada: ${k.n} perdizes.`);
+  document.body.classList.remove('contar', 'contjul', 'controla', 'temrolas'); medirMapa(); if (wake) { wake.release().catch(() => {}); wake = null; } pararGps(); $('cUlt').textContent = 'Toque no número de perdizes que viu.'; $('cDesf').disabled = true;
+  enviarPercurso(k); listaCamadas(); if (k.n || k.r) toast(`Contagem terminada: ${k.n} perdizes${k.r ? ` e ${k.r} rolas` : ''}.`);
 }
 function enviarPercurso(k) { // vai direto para a fila; a camada não precisa de estar no mapa deste telemóvel
   if (!k || k.pts.length < 2) return;
+  if (!infoPercursos() && EU && EU.perfil === 'total') criarPercursos();
   const i = infoPercursos(), zs = {}; k.pts.forEach(p => { const z = zonaEm(p[0], p[1]); if (z) zs[z] = (zs[z] || 0) + 1; });
   const pend = ls.get('gp_percursos', []); if (!i) { pend.push(k); ls.set('gp_percursos', pend); return; }
-  const f = {type: 'Feature', geometry: {type: 'LineString', coordinates: k.pts.map(p => [p[1], p[0]])}, properties: {_id: uid(), nome: `${EU ? EU.nome : ''} · ${k.dia}`, zona: Object.keys(zs).sort((a, b) => zs[b] - zs[a])[0] || '', perdizes: k.n, sitios: k.meus.length, inicio: k.inicio, criado: agora(), metodo: 'gps', criado_por: EU && EU.id, criado_por_nome: EU && EU.nome}};
+  const f = {type: 'Feature', geometry: {type: 'LineString', coordinates: k.pts.map(p => [p[1], p[0]])}, properties: {_id: uid(), nome: `${EU ? EU.nome : ''} · ${k.dia}`, zona: Object.keys(zs).sort((a, b) => zs[b] - zs[a])[0] || '', contagem: k.nome || '', perdizes: k.n, rolas: k.r || 0, sitios: k.meus.length, inicio: k.inicio, criado: agora(), metodo: 'gps', criado_por: EU && EU.id, criado_por_nome: EU && EU.nome}};
   const c = carregadas[i.id]; if (c) { c.fc.features.push(f); desenhar(c); enfileirar(c, {up: [f]}); return; }
   let it = fila.find(x => x.id === i.id && !x.env); if (!it) { it = {id: i.id, up: [], del: [], meta: null}; fila.push(it); }
   it.up.push(f); guardarFila(); enviar();
@@ -1699,7 +1827,8 @@ $('bNova').onclick = () => {
   <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Criar e começar</button></div>`,
   (v, fd) => { const n = String(fd.get('nome') || '').trim(); if (!n) { $('f_nome').focus(); return false; }
     if (nomeRepetido(n)) { $('nomeErr').textContent = 'Já existe uma camada com esse nome. Escolha outro.'; $('f_nome').focus(); return false; }
-    const c = novaCamada(n, fd.get('tipo'), fd.get('cor'), lerEditorCampos(), lerCategoria(fd)); porAtiva(c.id); });
+    const criar = () => { const c = novaCamada(n, tp, cor, cps, cat, /contage/i.test(n) ? {contagem: false} : null); porAtiva(c.id); }, tp = fd.get('tipo'), cor = fd.get('cor'), cps = lerEditorCampos(), cat = lerCategoria(fd);
+    if (tp === 'ponto' && /contage/i.test(n)) setTimeout(() => dlgECont(n, cor, cps, cat, criar), 50); else criar(); });
   ligarEditorCampos(); ligarCategoria();
   $('tipoSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('f_tipo').value = b.dataset.t; $('tipoSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
 };
