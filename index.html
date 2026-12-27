@@ -342,12 +342,36 @@ function api(acao, dados) {
     .then(r => { if (r && r.erro) { if (/chave/i.test(r.erro)) pedirChave(true); throw new Error(r.erro); } return r; });
 }
 let aPedirChave = false;
-function pedirChave(errada) {
+/* entrar: utilizador e password (ou, para quem já a tem, a chave pessoal) */
+function pedirChave(errada, comChave) {
   if (aPedirChave) return; aPedirChave = true;
-  setTimeout(() => abrirDlg(`<h2>Chave de acesso</h2><p class="msg">${errada ? 'Esta chave não é válida. As chaves passaram a ser pessoais: use a chave com o seu nome que recebeu por email. ' : 'Escreva a sua chave pessoal (recebida por email). '}Só é preciso uma vez neste telemóvel.</p>
-    <label for="f_chave">Chave</label><input id="f_chave" name="chave" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <div class="dlgb"><button value="ok" class="pri">Entrar</button></div>`,
-    (v, fd) => { const k = String(fd.get('chave') || '').trim(); if (!k) return false; ls.set('gp_chave', k); aPedirChave = false; arrancar(); }), 50);
+  const entra = k => { ls.set('gp_chave', k); aPedirChave = false; arrancar(); };
+  const outro = v => { aPedirChave = false; setTimeout(() => pedirChave(false, v), 60); };
+  setTimeout(() => {
+    if (comChave) abrirDlg(`<h2>Entrar com chave</h2><p class="msg">Escreva a sua chave pessoal. Só é preciso uma vez neste telemóvel.</p>
+      <label for="f_chave">Chave</label><input id="f_chave" name="chave" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="dlgb"><button value="outro" formnovalidate>Utilizador e password</button><button value="ok" class="pri">Entrar</button></div>`,
+      (v, fd) => { if (v === 'outro') { outro(false); return; } const k = String(fd.get('chave') || '').trim(); if (!k) return false; entra(k); });
+    else {
+      abrirDlg(`<h2>Entrar</h2><p class="msg">${errada ? 'O acesso deste telemóvel deixou de ser válido. Entre outra vez. ' : ''}Só é preciso uma vez neste telemóvel.</p>
+      <label for="f_login">Utilizador</label><input id="f_login" name="login" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <label for="f_senha">Password</label><input id="f_senha" name="senha" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="f_ver" style="width:22px;height:22px;flex:none"> Mostrar password</label><p class="erro" id="eErr" role="alert"></p>
+      <div class="dlgb"><button value="chave" formnovalidate>Tenho uma chave</button><button value="ok" class="pri" id="bEntra">Entrar</button></div>`,
+      (v, fd) => {
+        if (v === 'chave') { outro(true); return; }
+        const u = String(fd.get('login') || '').trim(), s = String(fd.get('senha') || '').trim(), er = $('eErr'), b = $('bEntra');
+        if (!u || !s) { er.textContent = 'Escreva o utilizador e a password.'; return false; }
+        if (b.disabled) return false; b.disabled = true; er.textContent = 'A entrar…';
+        fetch(API_URL, {method: 'POST', body: JSON.stringify({acao: 'entrar', utilizador: u, senha: s}), headers: {'Content-Type': 'text/plain;charset=utf-8'}, redirect: 'follow'}).then(r => r.json()).then(r => {
+          if (r.erro || !r.chave) { er.textContent = r.erro || 'Não consegui entrar.'; b.disabled = false; return; }
+          dlg.close(); entra(r.chave);
+        }).catch(() => { er.textContent = 'Sem ligação ao servidor. É preciso rede para entrar.'; b.disabled = false; });
+        return false;
+      });
+      $('f_ver').onchange = e => { $('f_senha').type = e.target.checked ? 'text' : 'password'; };
+    }
+  }, 50);
 }
 
 /* ---------- Mapa ---------- */
@@ -1163,22 +1187,31 @@ function atualizarConta() {
   $('bSair').onclick = () => {
     const n = fila.reduce((s, x) => s + x.up.length + x.del.length + (x.meta ? 1 : 0), 0);
     if (n) { aviso('Ainda há alterações por enviar', `Há ${n} alterações deste telemóvel que ainda não chegaram à Drive. Espere até aparecer "Guardado" (com rede) antes de mudar de utilizador.`); return; }
-    confirmar('Sair e entrar com outra chave neste telemóvel?', 'Mudar de utilizador', () => { ls.set('gp_chave', ''); ls.set('gp_eu', null); EU = null; atualizarConta(); fecharPainel(); pedirChave(false); });
+    confirmar('Sair e entrar com outro utilizador neste telemóvel?', 'Mudar de utilizador', () => { ls.set('gp_chave', ''); ls.set('gp_eu', null); EU = null; atualizarConta(); fecharPainel(); pedirChave(false); });
   };
+}
+const loginDe = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '');
+/* password fácil de ditar: duas palavras do campo e três números */
+function senhaNova() {
+  const P = 'perdiz sobreiro azinheira ribeira lebre charca monte estevas rola poejo medronho cabeco coelho javali poldro trigo cevada bolota cortica alecrim rosmaninho giesta vale fonte'.split(' '), r = crypto.getRandomValues(new Uint32Array(3));
+  return P[r[0] % P.length] + '-' + P[r[1] % P.length] + '-' + String(100 + r[2] % 900);
 }
 async function verUtilizadores() {
   let lista;
   try { lista = await api('utilizadores'); } catch (e) { aviso('Sem ligação', 'Para gerir utilizadores é preciso rede. ' + esc(e.message || e)); return; }
   const opc = v => Object.entries(PERFIS).map(([k, t]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${t}</option>`).join('');
   abrirDlg(`<h2>Utilizadores</h2><p class="msg" style="margin-top:0">Visualização: só vê. Guarda: acrescenta elementos e altera ou apaga só os seus. Edição simples: cria camadas e altera ou apaga as suas; acrescenta elementos em todas. Edição total: faz tudo.</p>
-    ${lista.map(u => `<div class="ulin" data-id="${esc(u.id)}"><b>${esc(u.nome)}${u.id === EU.id ? ' (eu)' : ''}</b><select data-a="perfil" ${u.id === EU.id ? 'disabled' : ''}>${opc(u.perfil)}</select>
-      ${u.id === EU.id ? '' : `<div class="ub"><button type="button" data-a="chave">Nova chave</button><button type="button" data-a="apagar" class="dan">Apagar</button></div>`}</div>`).join('')}
-    <h3>Novo utilizador</h3>${campo('unome', 'Nome', '')}<label for="f_uperfil">Licença</label><select id="f_uperfil" name="uperfil">${opc('guarda')}</select><p class="erro" id="uErr"></p>
-    <div class="dlgb"><button value="cancel">Fechar</button><button value="ok" class="pri">Criar utilizador</button></div>`,
+    ${lista.map(u => `<div class="ulin" data-id="${esc(u.id)}" data-login="${esc(u.login || '')}"><span><b>${esc(u.nome)}${u.id === EU.id ? ' (eu)' : ''}</b>${u.login ? `<br><small style="color:var(--mut)">utilizador: ${esc(u.login)}</small>` : ''}</span><select data-a="perfil" ${u.id === EU.id ? 'disabled' : ''}>${opc(u.perfil)}</select>
+      ${u.id === EU.id ? '' : `<div class="ub"><button type="button" data-a="senha">${u.login ? 'Nova password' : 'Dar password'}</button>${u.temChave ? '<button type="button" data-a="chave">Nova chave</button>' : ''}<button type="button" data-a="apagar" class="dan">Apagar</button></div>`}</div>`).join('')}
+    <h3>Convidar pessoas</h3><p class="msg" style="margin-top:0">Não é preciso email. Escreva um nome por linha.</p><label for="f_unomes">Nomes</label><textarea id="f_unomes" name="unomes" rows="4" autocomplete="off"></textarea><label for="f_uperfil">Licença</label><select id="f_uperfil" name="uperfil">${opc('guarda')}</select><p class="erro" id="uErr"></p>
+    <div class="dlgb"><button value="cancel">Fechar</button><button value="ok" class="pri">Continuar</button></div>`,
     (v, fd) => {
-      const nome = String(fd.get('unome') || '').trim();
-      if (!nome) { $('uErr').textContent = 'Escreva o nome da pessoa.'; $('f_unome').focus(); return false; }
-      api('criarUtilizador', {nome, perfil: fd.get('uperfil')}).then(r => mostrarChave(r.utilizador, r.chave, true)).catch(e => aviso('Não criei', esc(e.message || e)));
+      const nomes = [...new Set(String(fd.get('unomes') || '').split(/[\n,;]+/).map(x => x.replace(/^[\s\-•*]+/, '').trim()).filter(Boolean))];
+      if (!nomes.length) { $('uErr').textContent = 'Escreva pelo menos um nome.'; $('f_unomes').focus(); return false; }
+      if (nomes.length > 30) { $('uErr').textContent = 'São muitos de uma vez. Até 30.'; return false; }
+      const rep = nomes.filter(n => lista.some(u => u.nome.toLowerCase() === n.toLowerCase()));
+      if (rep.length) { $('uErr').textContent = 'Já existe: ' + rep.join(', ') + '.'; return false; }
+      setTimeout(() => criarContas(nomes, fd.get('uperfil'), lista), 60);
     });
   form.onchange = async e => {
     const sel = e.target.closest('select[data-a=perfil]'); if (!sel) return;
@@ -1188,18 +1221,70 @@ async function verUtilizadores() {
   form.onclick = e => {
     const b = e.target.closest('.ulin button'); if (!b) return;
     const row = b.closest('.ulin'), id = row.dataset.id, nome = row.querySelector('b').textContent;
+    if (b.dataset.a === 'senha') { dlg.close(); setTimeout(() => novaSenha(id, nome, row.dataset.login), 60); }
     if (b.dataset.a === 'chave') confirmar(`Dar uma chave nova a ${nome}? A chave antiga deixa de funcionar em todos os dispositivos dessa pessoa.`, 'Dar chave nova',
-      () => api('novaChaveUtilizador', {id}).then(r => mostrarChave(r.utilizador, r.chave, false)).catch(er => aviso('Não consegui', esc(er.message || er))));
-    if (b.dataset.a === 'apagar') confirmar(`Apagar o utilizador ${nome}? A chave dessa pessoa deixa de funcionar. O que já gravou fica, com o nome dela.`, 'Apagar utilizador',
+      () => api('novaChaveUtilizador', {id}).then(r => mostrarChave(r.utilizador, r.chave)).catch(er => aviso('Não consegui', esc(er.message || er))));
+    if (b.dataset.a === 'apagar') confirmar(`Apagar o utilizador ${nome}? Essa pessoa deixa de poder entrar. O que já gravou fica, com o nome dela.`, 'Apagar utilizador',
       () => api('apagarUtilizador', {id}).then(() => { toast('Utilizador apagado.'); verUtilizadores(); }).catch(er => aviso('Não apaguei', esc(er.message || er))));
   };
 }
-function mostrarChave(u, chave, novo) {
+/* utilizador e password de cada pessoa, já sugeridos; podem ser mudados antes de criar */
+function criarContas(nomes, perfil, lista) {
+  const usados = new Set(lista.map(u => u.login).filter(Boolean));
+  const l = nomes.map(nome => { const b = (loginDe(nome) + (loginDe(nome).length < 3 ? '.guarda' : '')).slice(0, 26); let g = b, k = 2; while (usados.has(g)) g = b + k++; usados.add(g); return {nome, login: g, senha: senhaNova(), feito: false}; });
+  abrirDlg(`<h2>${l.length === 1 ? 'Conta nova' : l.length + ' contas novas'}</h2><p class="msg">${esc(PERFIS[perfil])}. Pode mudar o utilizador e a password antes de criar.</p>
+    <div style="max-height:48vh;overflow:auto">${l.map((x, i) => `<div style="padding:6px 0 10px;border-bottom:1px solid var(--line)"><b>${esc(x.nome)}</b><div style="display:grid;grid-template-columns:1fr 1.3fr;gap:8px"><div><label for="f_l${i}">Utilizador</label><input id="f_l${i}" name="l${i}" type="text" value="${esc(x.login)}" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></div><div><label for="f_s${i}">Password</label><input id="f_s${i}" name="s${i}" type="text" value="${esc(x.senha)}" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></div></div><p class="erro" id="cE${i}"></p></div>`).join('')}</div>
+    <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri" id="bCria">Criar</button></div>`,
+    (v, fd) => {
+      const b = $('bCria'); if (b.disabled) return false; let mal = false;
+      l.forEach((x, i) => { if (x.feito) return; x.login = loginDe(fd.get('l' + i)); x.senha = String(fd.get('s' + i) || '').trim(); const e = x.login.length < 3 ? 'O utilizador tem de ter pelo menos 3 letras.' : x.senha.length < 6 ? 'A password tem de ter pelo menos 6 caracteres.' : l.some((y, j) => j < i && y.login === x.login) ? 'Utilizador repetido.' : ''; $('cE' + i).textContent = e; if (e) mal = true; });
+      if (mal) return false;
+      b.disabled = true;
+      (async () => {
+        for (let i = 0; i < l.length; i++) { const x = l[i]; if (x.feito) continue; b.textContent = `A criar ${x.nome}…`;
+          try { await api('criarUtilizador', {nome: x.nome, perfil, login: x.login, senha: x.senha}); x.feito = true; $('f_l' + i).readOnly = $('f_s' + i).readOnly = true; $('cE' + i).textContent = ''; } catch (er) { $('cE' + i).textContent = er.message || String(er); } }
+        b.disabled = false;
+        if (l.every(x => x.feito)) { dlg.close(); setTimeout(() => partilharContas(l), 60); } else b.textContent = 'Tentar outra vez';
+      })();
+      return false;
+    });
+}
+function novaSenha(id, nome, login) {
+  abrirDlg(`<h2>${login ? 'Nova password' : 'Dar password'}</h2><p class="msg">${esc(nome)}. ${login ? 'A password antiga deixa de funcionar, e a pessoa tem de entrar outra vez.' : 'A chave que já tem continua a funcionar.'}</p>
+    <label for="f_nl">Utilizador</label><input id="f_nl" name="nl" type="text" value="${esc(login || loginDe(nome))}" ${login ? 'readonly' : ''} autocapitalize="off" autocomplete="off" spellcheck="false"><label for="f_ns">Password</label><input id="f_ns" name="ns" type="text" value="${esc(senhaNova())}" autocapitalize="off" autocomplete="off" spellcheck="false"><p class="erro" id="nErr"></p>
+    <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri" id="bNs">Guardar</button></div>`,
+    (v, fd) => { const x = {nome, login: loginDe(fd.get('nl')), senha: String(fd.get('ns') || '').trim()}, b = $('bNs'); if (b.disabled) return false; b.disabled = true;
+      api('senhaUtilizador', {id, login: x.login, senha: x.senha}).then(() => { dlg.close(); setTimeout(() => partilharContas([x]), 60); }).catch(er => { $('nErr').textContent = er.message || String(er); b.disabled = false; }); return false; });
+}
+/* textos para partilhar: um para cada pessoa e um para quem os vai ajudar */
+const linkApp = () => location.origin + location.pathname.replace(/index\.html$/, '');
+const passosApp = () => `1. Abrir este link no telefone (iPhone: no Safari; Android: no Chrome):\n${linkApp()}\n2. Guardar no ecrã principal. iPhone: botão Partilhar > Adicionar ao ecrã principal. Android: menu dos três pontos > Adicionar ao ecrã principal.\n3. Abrir a app pelo ícone novo e entrar com o utilizador e a password. Só é preciso uma vez.\n4. Ligar o GPS da app e, quando o telefone perguntar, permitir a localização.\n5. Ainda com rede, esperar que o mapa apareça. Depois já funciona no campo, mesmo sem rede.`;
+const textoPessoa = x => `Olá ${x.nome},\n\nJá tem acesso ao GISPer, a app onde vai registar o trabalho de campo.\n\nUtilizador: ${x.login}\nPassword: ${x.senha}\n\n${passosApp()}`;
+const textoAjuda = (l, n) => `Olá${n ? ' ' + n : ''},\n\nCriei as contas dos guardas no GISPer, a app onde vão registar as contagens de perdizes. Preciso da sua ajuda para dar a cada um os dados dele e preparar os telefones. Cada pessoa deve usar só a sua conta, para se saber quem contou o quê.\n\nCONTAS\n${l.map(x => `\n${x.nome}\nUtilizador: ${x.login}\nPassword: ${x.senha}\n`).join('')}\nEM CADA TELEFONE\n\n${passosApp()}\n\nSe alguém se esquecer da password, diga-me e eu crio outra.\n\nObrigado,\n${EU ? EU.nome : ''}`;
+const copiar = t => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copiado.')).catch(() => toast('Não consegui copiar.'));
+function partilharContas(l) {
+  const aj = ls.get('gp_ajuda', {}) || {};
+  abrirDlg(`<h2>${l.length === 1 ? 'Conta pronta' : 'Contas prontas'}</h2><p class="msg">Partilhe agora: depois de fechar esta janela, as passwords não voltam a aparecer (pode sempre dar uma nova).</p>
+    ${l.map((x, i) => `<div class="ulin" style="grid-template-columns:1fr"><span><b>${esc(x.nome)}</b><br><small>${esc(x.login)} · ${esc(x.senha)}</small></span><div class="ub" style="grid-column:1"><button type="button" data-w="${i}">Enviar por WhatsApp</button><button type="button" data-c="${i}">Copiar</button></div></div>`).join('')}
+    <h3>Enviar ${l.length === 1 ? '' : 'todas '}a quem os vai ajudar</h3><label for="f_an">Nome</label><input id="f_an" name="an" type="text" value="${esc(aj.nome || '')}" autocomplete="off"><label for="f_ae">Email</label><input id="f_ae" name="ae" type="text" inputmode="email" value="${esc(aj.email || '')}" autocapitalize="off" autocomplete="off">
+    <div class="row" style="margin-top:8px"><button type="button" id="bMail" class="pri">Preparar email</button><button type="button" id="bCopT">Copiar tudo</button></div>
+    <div class="dlgb"><button value="ok">Já partilhei, fechar</button></div>`, () => { setTimeout(verUtilizadores, 60); });
+  const ajuda = () => { const a = {nome: $('f_an').value.trim(), email: $('f_ae').value.trim()}; ls.set('gp_ajuda', a); return a; };
+  const abre = u => { const a = document.createElement('a'); a.href = u; if (/^https/.test(u)) { a.target = '_blank'; a.rel = 'noopener'; } document.body.appendChild(a); a.click(); a.remove(); };
+  form.onclick = e => {
+    const b = e.target.closest('[data-w],[data-c],#bMail,#bCopT'); if (!b) return;
+    if (b.dataset.w) abre('https://wa.me/?text=' + encodeURIComponent(textoPessoa(l[+b.dataset.w])));
+    else if (b.dataset.c) copiar(textoPessoa(l[+b.dataset.c]));
+    else if (b.id === 'bCopT') copiar(textoAjuda(l, ajuda().nome));
+    else { const a = ajuda(); abre('mailto:' + encodeURIComponent(a.email).replace('%40', '@') + '?subject=' + encodeURIComponent('GISPer: contas dos guardas') + '&body=' + encodeURIComponent(textoAjuda(l, a.nome).replace(/\n/g, '\r\n'))); }
+  };
+}
+function mostrarChave(u, chave) {
   setTimeout(() => {
-    abrirDlg(`<h2>${novo ? 'Utilizador criado' : 'Chave nova'}</h2><p>${esc(u.nome)} · ${esc(PERFIS[u.perfil])}</p><div class="chave">${esc(chave)}</div>
+    abrirDlg(`<h2>Chave nova</h2><p>${esc(u.nome)} · ${esc(PERFIS[u.perfil])}</p><div class="chave">${esc(chave)}</div>
       <p class="msg">Envie esta chave à pessoa, com o link da app. Depois de fechar esta janela não a volto a mostrar (pode sempre dar uma chave nova).</p>
       <div class="dlgb"><button type="button" id="bCopiaChave">Copiar</button><button value="ok" class="pri">Fechar</button></div>`, () => { setTimeout(verUtilizadores, 50); });
-    $('bCopiaChave').onclick = () => { const t = `GISPer\nLink: ${location.origin + location.pathname}\nChave de ${u.nome}: ${chave}`; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copiado.')).catch(() => toast('Não consegui copiar; selecione a chave.')); };
+    $('bCopiaChave').onclick = () => copiar(`GISPer\nLink: ${linkApp()}\nChave de ${u.nome}: ${chave}`);
   }, 60);
 }
 async function verRegisto() {
@@ -1219,7 +1304,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '25 dez 2026 (b)';
+const VERSAO_APP = '27 dez 2026 (a)';
 $('versao').textContent += ' · versão de ' + VERSAO_APP; // dentro da GestPer não aparece: lá a versão é só uma, a da app completa
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
