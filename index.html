@@ -210,7 +210,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
 
 <div id="editbar">
   <p id="editTxt">Arraste os vértices. Toque no meio de um lado para acrescentar um vértice.</p>
-  <div class="row"><button class="pri" id="bEditOk">Gravar forma</button><button id="bEditNo">Cancelar</button></div>
+  <div class="row"><button class="pri" id="bEditOk">Gravar</button><button id="bEditNo">Cancelar</button></div>
 </div>
 
 <div id="rec">
@@ -262,12 +262,12 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
   <div class="corpo">
     <div class="vista on" id="vMapa">
       <h3>Fundo</h3>
-      <div class="seg" id="fundo"><button data-f="dgt" class="on">Satélite DGT</button><button data-f="sat">Satélite Esri</button><button data-f="mapa">Mapa</button><button data-f="nada">Nenhum</button></div>
+      <div class="seg" id="fundo"><button data-f="sat" class="on">Satélite Esri</button><button data-f="dgt">Satélite DGT</button><button data-f="mapa">Mapa</button><button data-f="nada">Nenhum</button></div>
       <h3>No mapa</h3>
       <div id="lista"></div>
       <button class="mais" id="bIrBiblio">＋ Acrescentar camadas</button>
       <h3>Sem rede</h3>
-      <p class="msg" style="margin-top:0">Guarda neste telemóvel a imagem de satélite da herdade (a do fundo escolhido: DGT ou Esri) (cerca de 2300 imagens, 40 a 70 MB). Fazer com Wi-Fi. As camadas que estão no mapa também ficam guardadas.</p>
+      <p class="msg" style="margin-top:0">Guarda neste telemóvel a imagem de satélite da herdade (a do fundo escolhido: Esri ou DGT) (cerca de 2300 imagens, 40 a 70 MB). Fazer com Wi-Fi. As camadas que estão no mapa também ficam guardadas.</p>
       <div class="row"><button id="bSat" class="pri">Guardar satélite para sem rede</button></div>
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
@@ -447,7 +447,7 @@ let aDescarregar = false;
 async function descarregarSat() {
   if (aDescarregar) return;
   if (!navigator.onLine) { aviso('Sem rede', 'Para guardar o satélite é preciso ter rede (de preferência Wi-Fi).'); return; }
-  const fonte = fundo === 'sat' ? 'esri' : 'dgt';
+  const fonte = fundo === 'dgt' ? 'dgt' : 'esri';
   if (!SAT_CAIXA) { aviso('Ainda não', 'Abra a app uma vez com rede antes de guardar o satélite.'); return; }
   const lista = listaTiles(); aDescarregar = true;
   try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
@@ -490,12 +490,12 @@ const fundos = {
   mapa: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxNativeZoom:19, maxZoom:21, attribution:'© OpenStreetMap'}),
   nada: null
 };
-let fundo = ls.get('gp_fundo2', 'dgt');
+let fundo = ls.get('gp_fundo3', 'sat');
 function porFundo(f) {
   Object.values(fundos).forEach(t => t && map.removeLayer(t));
   const real = !navigator.onLine && fundos[f + 'Off'] ? f + 'Off' : f;
   if (fundos[real]) fundos[real].addTo(map);
-  fundo = f; ls.set('gp_fundo2', f);
+  fundo = f;
   document.querySelectorAll('#fundo button').forEach(b => b.classList.toggle('on', b.dataset.f === f));
 }
 porFundo(fundo);
@@ -738,7 +738,7 @@ function popupHtml(c, f) {
   const med = medidas(f.geometry);
   return `<h4>${esc(tit)}</h4><table>${med ? `<tr><td>${f.geometry.type.includes('Polygon') ? 'Área' : 'Comprimento'}</td><td><b>${med}</b></td></tr>` : ''}<tr><td>Camada</td><td>${esc(nomeBonito(c.info))}</td></tr>${linhas}</table>` +
     `<div class="pb pb2"><button data-a="estilo">Cor e estilo da camada</button></div>` +
-    (c.info.editavel && pode.elemento(c, f) ? `<div class="pb"><button data-a="edit">Editar dados</button><button data-a="forma">Mudar forma</button><button data-a="del" class="dan">Apagar</button></div>` : '');
+    (c.info.editavel && pode.elemento(c, f) ? `<div class="pb"><button data-a="edit">Editar dados</button><button data-a="forma">${tipoDe(f.geometry) === 'ponto' ? 'Mudar de sítio' : 'Mudar forma'}</button><button data-a="del" class="dan">Apagar</button></div>` : '');
 }
 map.on('popupclose', () => document.body.classList.remove('pop'));
 map.on('popupopen', e => {
@@ -1256,38 +1256,29 @@ function novaSenha(id, nome, login, perfil) {
     (v, fd) => { const x = {id, nome, perfil, login: login || loginDe(fd.get('nl')), senha: String(fd.get('ns') || '').trim()}, b = $('bNs'); if (b.disabled) return false; b.disabled = true; b.textContent = 'A guardar…';
       api('gravarContas', {contas: [x]}).then(() => partilharContas([x])).catch(er => { $('nErr').textContent = er.message || String(er); b.disabled = false; b.textContent = 'Guardar'; }); return false; });
 }
-/* textos para partilhar: um para cada pessoa e um para quem os vai ajudar */
+/* texto para partilhar com cada pessoa */
 const linkApp = () => location.origin + location.pathname.replace(/index\.html$/, '');
-const passosApp = () => `1. Abrir este link no telefone (iPhone: no Safari; Android: no Chrome):\n${linkApp()}\n2. Guardar no ecrã principal. iPhone: botão Partilhar > Adicionar ao ecrã principal. Android: menu dos três pontos > Adicionar ao ecrã principal.\n3. Abrir a app pelo ícone novo e entrar com o utilizador e a password. Só é preciso uma vez.\n4. Ligar o GPS da app e, quando o telefone perguntar, permitir a localização.\n5. Ainda com rede, esperar que o mapa apareça. Depois já funciona no campo, mesmo sem rede.`;
+const passosApp = () => `1. Abrir este link no telefone (iPhone: no Safari; Android: no Chrome):\n${linkApp()}\n2. Guardar no ecrã principal (iPhone: botão Partilhar; Android: menu dos três pontos).\n3. Abrir a app pelo ícone novo e entrar com o utilizador e a password. Só é preciso uma vez.\n4. Ligar o GPS da app e permitir a localização.\n5. Com Wi-Fi, abrir as Camadas (botão em cima, à direita), carregar em "Guardar satélite para sem rede" e esperar pelo aviso "Satélite guardado". Sem isto, no campo sem rede o mapa pode aparecer sem imagem.\n6. Antes de cada contagem, abrir a app uma vez ainda com rede.`;
 const textoPessoa = x => `Olá ${x.nome},\n\nJá tem acesso ao GISPer, a app onde vai registar o trabalho de campo.\n\nUtilizador: ${x.login}\nPassword: ${x.senha}\n\n${passosApp()}`;
-const textoAjuda = (l, n) => `Olá${n ? ' ' + n : ''},\n\nCriei as contas dos guardas no GISPer, a app onde vão registar as contagens de perdizes. Preciso da sua ajuda para dar a cada um os dados dele e preparar os telefones. Cada pessoa deve usar só a sua conta, para se saber quem contou o quê.\n\nCONTAS\n${l.map(x => `\n${x.nome}\nUtilizador: ${x.login}\nPassword: ${x.senha}\n`).join('')}\nEM CADA TELEFONE\n\n${passosApp()}\n\nSe alguém se esquecer da password, diga-me e eu crio outra.\n\nObrigado,\n${EU ? EU.nome : ''}`;
 const copiar = t => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(() => { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;left:0;top:0;opacity:0'; (dlg.open ? dlg : document.body).appendChild(a); a.select(); const ok = document.execCommand('copy'); a.remove(); if (!ok) throw 0; })
   .then(() => { toast('Copiado.'); return true; }).catch(() => { toast('Não consegui copiar.'); return false; });
 /* contas com as passwords à vista; volta a abrir em Utilizadores > Ver e partilhar passwords */
 function partilharContas(l) {
-  const aj = ls.get('gp_ajuda', {}) || {}, tem = l.filter(x => x.senha), falta = l.filter(x => !x.senha), pc = matchMedia('(hover:hover) and (pointer:fine)').matches, fica = l.every(x => x.perfil !== 'total');
+  const falta = l.filter(x => !x.senha), fica = l.every(x => x.perfil !== 'total');
   abrirDlg(`<h2>${l.length === 1 ? 'Conta e password' : 'Contas e passwords'}</h2><p class="msg">${fica ? 'Pode voltar a esta lista quando quiser, em Utilizadores.' : 'As passwords de Edição total não ficam guardadas: copie agora.'}</p>
     ${falta.length ? `<p class="msg">${falta.length === 1 ? 'Falta uma password, porque a conta foi criada' : `Faltam ${falta.length} passwords, porque as contas foram criadas`} antes de as passwords ficarem guardadas.</p><div class="row"><button type="button" id="bFalta" class="pri">${falta.length === 1 ? 'Dar password nova' : `Dar passwords novas às ${falta.length}`}</button></div><p class="erro" id="fErr" role="alert"></p>` : ''}
     ${l.map((x, i) => `<div class="ulin" style="grid-template-columns:1fr"><span><b>${esc(x.nome)}</b><br><small style="user-select:text;-webkit-user-select:text">${esc(x.login)} · ${x.senha ? esc(x.senha) : 'password por dar'}</small></span>${x.senha ? `<div class="ub" style="grid-column:1"><button type="button" data-w="${i}">Enviar por WhatsApp</button><button type="button" data-c="${i}">Copiar</button></div>` : ''}</div>`).join('')}
-    ${tem.length ? `<h3>Enviar ${tem.length === 1 ? '' : 'todas '}a quem os vai ajudar</h3><label for="f_an">Nome</label><input id="f_an" name="an" type="text" value="${esc(aj.nome || '')}" autocomplete="off"><label for="f_ae">Email</label><input id="f_ae" name="ae" type="text" inputmode="email" value="${esc(aj.email || '')}" autocapitalize="off" autocomplete="off">
-    <div class="row" style="margin-top:8px">${pc ? '<button type="button" id="bGm" class="pri">Abrir no Gmail</button><button type="button" id="bMail">Outro programa</button>' : '<button type="button" id="bMail" class="pri">Preparar email</button>'}<button type="button" id="bCopT">Copiar tudo</button></div>` : ''}
     <div class="dlgb"><button value="ok">Fechar</button></div>`, () => {});
-  const ajuda = () => { const a = {nome: $('f_an').value.trim(), email: $('f_ae').value.trim()}; ls.set('gp_ajuda', a); return a; };
-  const abre = u => { const a = document.createElement('a'); a.href = u; if (/^https/.test(u)) { a.target = '_blank'; a.rel = 'noopener'; } document.body.appendChild(a); a.click(); a.remove(); };
+  const abre = u => { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); };
   const diz = (b, t) => { const v = b.dataset.t || (b.dataset.t = b.textContent); b.textContent = t; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = v; }, 2500); };
   const cop = (b, t) => copiar(t).then(ok => diz(b, ok ? 'Copiado ✓' : 'Não copiou'));
   form.onclick = e => {
-    const b = e.target.closest('[data-w],[data-c],#bMail,#bGm,#bCopT,#bFalta'); if (!b) return;
+    const b = e.target.closest('[data-w],[data-c],#bFalta'); if (!b) return;
     if (b.id === 'bFalta') {
       b.disabled = true; b.textContent = 'A guardar…'; falta.forEach(x => { x.nova = senhaNova(); });
       api('gravarContas', {contas: falta.map(x => ({id: x.id, login: x.login, senha: x.nova}))}).then(() => { falta.forEach(x => { x.senha = x.nova; }); partilharContas(l); }).catch(er => { $('fErr').textContent = er.message || String(er); b.disabled = false; b.textContent = 'Tentar outra vez'; });
     } else if (b.dataset.w) { diz(b, 'A abrir…'); abre('https://wa.me/?text=' + encodeURIComponent(textoPessoa(l[+b.dataset.w]))); }
     else if (b.dataset.c) cop(b, textoPessoa(l[+b.dataset.c]));
-    else if (b.id === 'bCopT') cop(b, textoAjuda(tem, ajuda().nome));
-    else {
-      const a = ajuda(), s = encodeURIComponent('GISPer: contas dos guardas'), t = encodeURIComponent(textoAjuda(tem, a.nome).replace(/\n/g, '\r\n')); diz(b, 'A abrir…');
-      abre(b.id === 'bGm' ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(a.email)}&su=${s}&body=${t}` : `mailto:${encodeURIComponent(a.email).replace('%40', '@')}?subject=${s}&body=${t}`);
-    }
   };
 }
 function mostrarChave(u, chave) {
@@ -1315,7 +1306,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '27 dez 2026 (b)';
+const VERSAO_APP = '28 dez 2026 (a)';
 $('versao').textContent += ' · versão de ' + VERSAO_APP; // dentro da GestPer não aparece: lá a versão é só uma, a da app completa
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
@@ -1471,7 +1462,7 @@ function editarDados(c, f) {
   const p = f.properties;
   abrirDlg(`<h2>Editar</h2>${campo('nome', 'Nome', p.nome)}${inputsCampos(camposDe(c), p)}<label for="f_nota">Nota</label><textarea id="f_nota" name="nota">${esc(p.nota || '')}</textarea>
     <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Gravar</button></div>`,
-    (v, fd) => { p.nome = String(fd.get('nome') || '').trim(); p.nota = String(fd.get('nota') || '').trim(); lerCampos(camposDe(c), fd, p); p.editado = agora(); if (EU) p.editado_por_nome = EU.nome; desenhar(c); enfileirar(c, {up: [f]}); });
+    (v, fd) => { p.nome = String(fd.get('nome') || '').trim(); p.nota = String(fd.get('nota') || '').trim(); const an = [p.Adultos, p.Juvenis].join(); lerCampos(camposDe(c), fd, p); if ([p.Adultos, p.Juvenis].join() !== an && camposDe(c).some(x => x.nome === 'Total')) p.Total = (+p.Adultos || 0) + (+p.Juvenis || 0); p.editado = agora(); if (EU) p.editado_por_nome = EU.nome; desenhar(c); enfileirar(c, {up: [f]}); });
 }
 function apagarFt(c, f) {
   c.fc.features = c.fc.features.filter(x => x !== f); desenhar(c); listaCamadas();
@@ -1620,7 +1611,10 @@ function editarForma(c, f, l) {
 function fimEdicao(gravar) {
   if (!emEdicao) return;
   const {c, f, l} = emEdicao;
-  if (gravar) { f.geometry = l.toGeoJSON().geometry; f.properties.editado = agora(); if (EU) f.properties.editado_por_nome = EU.nome; enfileirar(c, {up: [f]}); }
+  if (gravar) { f.geometry = l.toGeoJSON().geometry; f.properties.editado = agora(); if (EU) f.properties.editado_por_nome = EU.nome;
+    // num ponto de uma contagem, a zona acompanha o sítio novo
+    const manda = () => { desenhar(c); enfileirar(c, {up: [f]}); };
+    if (ehContagem(c.info) && f.geometry.type === 'Point') lerZonas().then(z => { if (z) f.properties.zona = zonaEm(f.geometry.coordinates[1], f.geometry.coordinates[0]) || ''; }).catch(() => {}).then(manda); else manda(); }
   else f.geometry = JSON.parse(emEdicao.antes);
   l.pm && l.pm.disable(); l.dragging && l.dragging.disable();
   emEdicao = null; $('editbar').style.display = 'none'; desenhar(c);
@@ -2056,7 +2050,7 @@ $('bIrBiblio').onclick = () => verAba('vBiblio');
 function fecharPainel() { $('painel').classList.remove('open'); }
 $('bCamadas').onclick = () => abrirPainel('vMapa'); $('bFechaPainel').onclick = fecharPainel;
 $('bAdd').onclick = () => abrirPainel('vBiblio'); $('bAddEd').onclick = () => abrirPainel('vMapa');
-$('fundo').onclick = e => { const b = e.target.closest('button'); if (b) porFundo(b.dataset.f); };
+$('fundo').onclick = e => { const b = e.target.closest('button'); if (b) { porFundo(b.dataset.f); ls.set('gp_fundo3', b.dataset.f); } };
 $('bNova').onclick = () => {
   if (!pode.criar()) { aviso('Sem licença', 'A sua licença não deixa criar camadas.'); return; }
   abrirDlg(`<h2>Nova camada</h2>${campo('nome', 'Nome da camada', '')}<p class="erro" id="nomeErr"></p>
