@@ -729,7 +729,7 @@ function empilhar() { // a ordem da lista "No mapa" (de cima para baixo) é a or
     c.grupo.eachLayer(l => { if (l.setZIndexOffset) l.setZIndexOffset(k * 1000); else if (l.bringToFront && l._map) l.bringToFront(); });
   });
 }
-const ESCONDER = /^(_id|GlobalID.*|OBJECTID.*|esri.*|Shape__.*|Ficheiro_Origem|ficheiro_origem|Creator|Editor|CreationDate|EditDate|longitude|latitude|Longitude|Latitude|centro_lon|centro_lat|criado_por|editado_por|recebido|editado_recebido)$/;
+const ESCONDER = /^(_id|GlobalID.*|OBJECTID.*|esri.*|Shape__.*|Ficheiro_Origem|ficheiro_origem|Creator|Editor|CreationDate|EditDate|longitude|latitude|Longitude|Latitude|centro_lon|centro_lat|criado_por|contagem_id|editado_por|recebido|editado_recebido)$/;
 const ROT = {nome:'Nome', nota:'Nota', criado:'Criado em', editado:'Alterado em', criado_por_nome:'Criado por', editado_por_nome:'Alterado por', metodo:'Método', precisao:'Precisão média', inicio:'Início'};
 function popupHtml(c, f) {
   const p = f.properties || {};
@@ -1298,7 +1298,7 @@ async function verRegisto() {
 }
 function confirmarApagarCamada(c, n) {
   const nome = metaDe(c).nome || nomeBonito(c.info);
-  abrirDlg(`<h2>Apagar a camada "${esc(nome)}"?</h2><p>${n != null ? `Tem ${n} elementos. ` : ''}<b>É definitivo:</b> a camada e todos os seus elementos deixam de existir na app, para todas as pessoas. Não se pode desfazer na app.</p>
+  abrirDlg(`<h2>Apagar a camada "${esc(nome)}"?</h2><p>${n != null ? `Tem ${n} elementos. ` : ''}<b>É definitivo:</b> a camada e todos os seus elementos deixam de existir na app, para todas as pessoas.${ehContagem(c.info) ? ' Os percursos gravados nesta contagem também são apagados.' : ''} Não se pode desfazer na app.</p>
     <label for="f_conf">Para confirmar, escreva APAGAR</label><input id="f_conf" name="conf" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"><p class="erro" id="confErr"></p>
     <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="dan">Apagar definitivamente</button></div>`,
     (v, fd) => { if (String(fd.get('conf') || '').trim().toUpperCase() !== 'APAGAR') { $('confErr').textContent = 'Escreva APAGAR para confirmar.'; $('f_conf').focus(); return false; } apagarCamada(c); });
@@ -1306,7 +1306,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '28 dez 2026 (a)';
+const VERSAO_APP = '28 dez 2026 (b)';
 $('versao').textContent += ' · versão de ' + VERSAO_APP; // dentro da GestPer não aparece: lá a versão é só uma, a da app completa
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
@@ -1585,9 +1585,19 @@ function procurarDrive() {
   };
   setTimeout(() => q.focus(), 50);
 }
+/* os percursos de uma contagem saem com ela; os mais antigos não têm contagem_id e reconhecem-se pelo nome */
+async function apagarPercursosDe(id, nome) {
+  const i = infoPercursos(); if (!i || String(i.id).startsWith('tmp:') || !eTotal()) return;
+  const da = p => p.contagem_id ? p.contagem_id === id : p.contagem === nome;
+  const d = JSON.parse((await api('ler', {id: i.id})).conteudo).features.map(f => f.properties).filter(da).map(p => p._id).filter(Boolean);
+  if (d.length) await api('guardar', {id: i.id, up: [], del: d});
+  const c = carregadas[i.id]; if (c) { c.fc.features = c.fc.features.filter(f => !da(f.properties)); desenhar(c); }
+}
 async function apagarCamada(c) {
+  const conta = ehContagem(c.info), nomeAntes = nomeC(c.info);
   if (!String(c.id).startsWith('tmp:')) {
     try { await api('apagarCamada', {id: c.id}); } catch (e) { aviso('Não apaguei', 'Preciso de rede para apagar uma camada. ' + esc(e.message || e)); return; }
+    if (conta) try { await apagarPercursosDe(c.id, nomeAntes); } catch (e) { toast('A contagem foi apagada, mas os percursos dela ficaram por apagar.'); }
   }
   fila = fila.filter(x => x.id !== c.id); guardarFila();
   if (ls.get('gp_ativa', null) === c.id) { ls.set('gp_ativa', null); barra(); }
@@ -1990,7 +2000,7 @@ function enviarPercurso(k) { // vai direto para a fila; a camada não precisa de
   if (!infoPercursos() && EU && EU.perfil === 'total') criarPercursos();
   const i = infoPercursos(), zs = {}; k.pts.forEach(p => { const z = zonaEm(p[0], p[1]); if (z) zs[z] = (zs[z] || 0) + 1; });
   const pend = ls.get('gp_percursos', []); if (!i) { pend.push(k); ls.set('gp_percursos', pend); return; }
-  const f = {type: 'Feature', geometry: {type: 'LineString', coordinates: k.pts.map(p => [p[1], p[0]])}, properties: {_id: uid(), nome: `${EU ? EU.nome : ''} · ${k.dia}`, zona: Object.keys(zs).sort((a, b) => zs[b] - zs[a])[0] || '', contagem: k.nome || '', perdizes: k.n, rolas: k.r || 0, sitios: k.meus.length, inicio: k.inicio, criado: agora(), metodo: 'gps', criado_por: EU && EU.id, criado_por_nome: EU && EU.nome}};
+  const f = {type: 'Feature', geometry: {type: 'LineString', coordinates: k.pts.map(p => [p[1], p[0]])}, properties: {_id: uid(), nome: `${EU ? EU.nome : ''} · ${k.dia}`, zona: Object.keys(zs).sort((a, b) => zs[b] - zs[a])[0] || '', contagem: k.nome || '', contagem_id: String(k.cam || '').startsWith('tmp:') ? '' : k.cam || '', perdizes: k.n, rolas: k.r || 0, sitios: k.meus.length, inicio: k.inicio, criado: agora(), metodo: 'gps', criado_por: EU && EU.id, criado_por_nome: EU && EU.nome}};
   const c = carregadas[i.id]; if (c) { c.fc.features.push(f); desenhar(c); enfileirar(c, {up: [f]}); return; }
   let it = fila.find(x => x.id === i.id && !x.env); if (!it) { it = {id: i.id, up: [], del: [], meta: null}; fila.push(it); }
   it.up.push(f); guardarFila(); enviar();
